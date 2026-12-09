@@ -1,0 +1,2471 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>船舶进港引航 · 科普游戏交互原型</title>
+  <style>
+    :root {
+      --deep: #0B7D96;
+      --warn: #2AB8C0;
+      --shoal: #5FD3D4;
+      --sand: #F3D49B;
+      --brick: #C83E37;
+      --coral: #EE6A52;
+      --navy: #2A528A;
+      --navy-dark: #0F273B;
+      --tug: #2374D8;
+      --orange: #F26B1D;
+      --cream: #F5EFE4;
+      --paper: #FAF7F1;
+      --safe: #1E9E68;
+      --amber: #E8A317;
+      --danger: #D9382E;
+      --ink: #162433;
+      --muted: #5A6B7C;
+      --border: #DCE3EA;
+      --radius: 14px;
+      --shadow: 0 10px 28px rgba(15, 39, 59, 0.09);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    [hidden] { display: none !important; }
+    :focus-visible { outline: 2px solid #2374D8; outline-offset: 3px; }
+    header :focus-visible, .bridge-dock :focus-visible, .voice-bar :focus-visible,
+    .mpx-overlay :focus-visible { outline-color: #FDE68A; }
+    body {
+      font-family: "PingFang SC", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
+      background: #EDF2F6;
+      color: var(--ink);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Clean Top Navigation */
+    header {
+      background: var(--navy-dark);
+      color: #fff;
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      border-bottom: 3px solid var(--brick);
+    }
+    .header-inner {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 10px 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 11px; }
+    .h-flag {
+      width: 30px; height: 22px; border-radius: 4px; overflow: hidden;
+      display: grid; grid-template-columns: 1fr 1fr;
+      border: 1.5px solid rgba(255,255,255,0.65); flex-shrink: 0;
+    }
+    .h-flag span:first-child { background: var(--cream); }
+    .h-flag span:last-child { background: var(--brick); }
+    .brand-title { font-size: 15px; font-weight: 700; letter-spacing: 0.3px; }
+
+    .nav-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .tab-btn {
+      background: rgba(255,255,255,0.08);
+      color: #D7E5F0;
+      border: 1px solid rgba(255,255,255,0.14);
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.16s;
+    }
+    .tab-btn:hover { background: rgba(255,255,255,0.16); color: #fff; }
+    .tab-btn.active { background: var(--cream); color: var(--navy-dark); border-color: var(--cream); }
+
+    main { max-width: 1220px; margin: 18px auto 44px; padding: 0 22px; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; animation: fadeIn 0.2s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    .card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 18px 20px;
+    }
+
+    /* Unified 5-Step Pilotage Flow Bar */
+    .flow-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .step-pills {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .step-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1.5px solid var(--border);
+      background: #F6F9FC;
+      color: var(--muted);
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.16s;
+    }
+    .step-pill:hover { border-color: var(--deep); color: var(--navy-dark); }
+    .step-pill .num {
+      width: 18px; height: 18px; border-radius: 50%;
+      background: #DCE5EE; color: var(--navy-dark);
+      font-size: 11px; display: inline-flex; align-items: center; justify-content: center;
+    }
+    .step-pill.active { background: var(--navy-dark); border-color: var(--navy-dark); color: #fff; }
+    .step-pill.active .num { background: var(--amber); color: #0F273B; }
+    .step-pill.done { background: #E6F8EE; border-color: #7AD9AE; color: #115E3C; }
+    .step-pill.done .num { background: var(--safe); color: #fff; }
+
+    .top-actions, .stage-actions {
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end;
+    }
+    .top-actions { position: relative; }
+    .btn {
+      padding: 7px 13px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--ink);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .btn:hover { background: #F1F5F9; border-color: #9FB2C5; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--brick); color: #fff; border-color: var(--brick); }
+    .btn-primary:hover { background: #B0322B; }
+    .btn-safe { background: #13764E; color: #fff; border-color: #13764E; }
+    .btn-safe:hover { background: #11613F; }
+    .btn-navy { background: var(--navy-dark); color: #fff; border-color: var(--navy-dark); }
+    .btn-navy:hover { background: #1A3C5A; }
+
+    /* Tucked-away Tools Popover (Keeps main game canvas super clean!) */
+    .tools-popover {
+      display: none;
+      position: absolute;
+      top: calc(100% + 6px);
+      right: 0;
+      width: min(300px, calc(100vw - 48px));
+      background: #fff;
+      border: 1.5px solid var(--navy-dark);
+      border-radius: 12px;
+      box-shadow: 0 14px 36px rgba(15, 39, 59, 0.22);
+      padding: 14px;
+      z-index: 60;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .tools-popover.open { display: flex; }
+    .tp-title { font-size: 12px; font-weight: 800; color: var(--muted); letter-spacing: 0.4px; }
+    .tp-group { display: flex; flex-wrap: wrap; gap: 6px; }
+    .tp-divider { height: 1px; background: var(--border); }
+
+    /* Game Stage Container */
+    .game-stage { display: none; }
+    .game-stage .voice-bar { scroll-margin-top: 96px; }
+    .game-stage.active { display: block; animation: fadeIn 0.2s ease; }
+
+    /* Character Speech Bar (Clean single-line voice!) */
+    .voice-bar {
+      background: #102A3F;
+      color: #F0F7FB;
+      border-radius: 10px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .voice-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .speaker-tag {
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      flex-shrink: 0;
+      background: var(--orange);
+      color: var(--navy-dark);
+    }
+    .speaker-tag.helm { background: #096C82; color: #fff; }
+    .speaker-tag.vts { background: var(--amber); color: #1A1302; }
+    .speaker-tag.tug { background: #1C61B0; color: #fff; }
+    .speaker-tag.captain { background: var(--navy); color: #fff; }
+    .speaker-tag.danger { background: #AC2923; color: #fff; }
+    .voice-text { font-size: 13.5px; font-weight: 500; }
+    .voice-bar .stage-actions { flex-shrink: 0; }
+    .log-toggle { background: #1E3B52; border-color: #7996AA; color: #fff; }
+    .log-toggle:hover { background: #31526A; color: #fff; }
+
+    /* Step 1: Document Check */
+    .doc-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 760px) { .doc-grid { grid-template-columns: 1fr; } }
+    .paper-card {
+      background: var(--paper);
+      border: 1.5px solid #DDD2BE;
+      border-top: 6px solid var(--brick);
+      border-radius: 12px;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .paper-card.ref { border-top-color: var(--deep); }
+    .paper-card h2 { font-size: 16px; color: var(--navy-dark); margin-bottom: 2px; }
+    .field-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 9px 12px;
+      border-radius: 8px;
+      background: #fff;
+      border: 1px solid #EAE2D3;
+      font-size: 13.5px;
+      gap: 8px;
+    }
+    button.field-row {
+      font: inherit;
+      font-size: 13.5px;
+      color: inherit;
+      text-align: left;
+      cursor: pointer;
+    }
+    button.field-row:not(.fixed):hover { border-color: var(--deep); background: #EEF8FA; }
+    .field-row strong { text-align: right; }
+    .field-row.fixed {
+      border: 1.5px solid var(--safe);
+      background: #E8F8F0;
+      color: #115E3C;
+    }
+
+    /* Step 2: Boarding + Captain MPX */
+    .boarding-box {
+      position: relative;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 2px solid var(--navy-dark);
+      background: linear-gradient(180deg,#A8D8E6 0%,#63B7CC 58%,#0B7D96 58%,#085A6E 100%);
+      aspect-ratio: 16 / 8.2;
+      max-height: 450px;
+      width: 100%;
+    }
+    .mpx-overlay {
+      display: none;
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 39, 59, 0.88);
+      color: #fff;
+      padding: 28px;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 14px;
+      text-align: center;
+    }
+    .mpx-overlay.show { display: flex; animation: fadeIn 0.22s ease; }
+    .mpx-bubble {
+      max-width: 560px;
+      width: 100%;
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.18);
+      border-radius: 12px;
+      padding: 13px 18px;
+      text-align: left;
+      font-size: 14px;
+    }
+    .safety-bar {
+      margin-top: 10px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      background: #F4F7FA;
+      border: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    /* Desktop chart and bridge */
+    body:has(#tab-sim.active #flow-3.active) :is(.header-inner, main) { max-width: 1600px; }
+    .channel-workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) clamp(252px, 21vw, 324px);
+      align-items: start;
+      gap: 16px;
+    }
+    .channel-chart { min-width: 0; }
+    .hud-chips { display: flex; gap: 8px; flex-wrap: wrap; }
+    .hud-chip {
+      background: #F3F7FA;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 5px 11px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+    .hud-chip strong { color: var(--navy-dark); margin-left: 4px; }
+    .chart-key { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 14px; margin-bottom: 5px; }
+    .chart-key details[open] { flex-basis: 100%; }
+    .chart-zoom { margin-left: auto; padding: 4px 9px; }
+    .chart-legend { font-size: 13px; color: var(--muted); }
+    .chart-legend summary { width: fit-content; cursor: pointer; font-weight: 700; color: var(--navy-dark); padding: 5px 0; }
+    .legend-items { display: flex; gap: 6px 12px; flex-wrap: wrap; padding-bottom: 6px; }
+    .legend-items span { display: inline-flex; align-items: center; gap: 5px; }
+    .dot-sq { width: 11px; height: 11px; border-radius: 3px; display: inline-block; border: 1px solid rgba(0,0,0,0.12); }
+
+    .board-frame {
+      background: #0A4D61;
+      border-radius: 12px;
+      padding: 10px;
+      border: 2px solid var(--navy-dark);
+    }
+    .channel-map { padding: 6px; background: #104359; }
+    #harborSvg {
+      width: 100%;
+      height: auto;
+      display: block;
+      border-radius: 8px;
+      background: var(--deep);
+      user-select: none;
+    }
+    .chart-scroll:not(.zoomed) #harborSvg {
+      width: min(100%, max(600px, calc(160svh - 357px)));
+      margin-inline: auto;
+    }
+    @media (min-width: 1024px) and (max-height: 800px) {
+      body:has(#tab-sim.active #flow-3.active) .header-inner { padding-block: 7px; }
+      main:has(#tab-sim.active #flow-3.active) { margin-top: 10px; }
+      #tab-sim:has(#flow-3.active) > .card { padding-top: 11px; }
+      #tab-sim:has(#flow-3.active) .flow-bar { margin-bottom: 7px; }
+      #flow-3 > .voice-bar { padding-block: 5px; margin-bottom: 7px; }
+    }
+
+    .bridge-panel {
+      background: #0D2335;
+      border: 1px solid #243E50;
+      border-radius: 12px;
+      color: #F0F7FB;
+    }
+    .bridge-status { padding: 13px 14px; border-bottom: 1px solid #2A465B; }
+    .bridge-status-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+    .bridge-status-head h2 { font-size: 16px; }
+    #kpiTurn { color: #BFD8E5; font-size: 13px; font-variant-numeric: tabular-nums; }
+    .bridge-status .hud-chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+    .bridge-status .hud-chip { padding: 6px 8px; background: #142D41; border-color: #2A465B; color: #BAD0DF; }
+    .bridge-status .hud-chip strong { display: block; margin: 1px 0 0; color: #F7FAFC; font-size: 14px; }
+    .bridge-dock {
+      padding: 13px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .slots-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .b-slot {
+      background: rgba(255,255,255,0.06);
+      border: 1.5px dashed rgba(166,220,229,0.42);
+      border-radius: 8px;
+      padding: 0 6px 0 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 2px;
+      transition: all 0.15s;
+    }
+    .b-slot:hover { border-color: #7CE3E8; }
+    .b-slot.selected { border-style: solid; border-color: var(--amber); background: rgba(232,163,23,0.16); }
+    .b-slot.filled { border-style: solid; border-color: #2AB8C0; background: rgba(42,184,192,0.18); }
+    .b-slot.selected.filled { border-color: var(--amber); }
+    .b-slot.executing { border-style: solid; border-color: #4ADE80; background: rgba(30,158,104,0.34); }
+    .slot-select {
+      border: 0; border-radius: 7px; padding: 6px 8px; min-height: 44px;
+      background: transparent; color: inherit; flex: 1; min-width: 0;
+      text-align: left; cursor: pointer;
+    }
+    .slot-select span { display: block; font-size: 12px; color: #B5D6E7; white-space: nowrap; }
+    .b-slot strong { font-size: 13.5px; color: #fff; }
+    .slot-x {
+      width: 28px; height: 32px; border-radius: 6px; border: none;
+      background: rgba(255,255,255,0.14); color: #fff; font-size: 16px;
+      cursor: pointer; flex-shrink: 0;
+    }
+    .b-slot:not(.filled) .slot-x { display: none; }
+    .slot-x:hover { background: var(--danger); }
+    .slot-select:disabled, .slot-x:disabled { cursor: default; }
+
+    .send-btn {
+      background: #13764E;
+      color: #fff;
+      border: none;
+      border-radius: 9px;
+      padding: 12px 22px;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s;
+    }
+    .send-btn:hover { background: #11613F; transform: translateY(-1px); }
+    .send-btn[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; transform: none; }
+
+    .cmd-row {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .cmd-btn {
+      grid-column: span 2;
+      background: #17344D;
+      color: #fff;
+      border: 1.5px solid #2A5276;
+      border-radius: 9px;
+      padding: 9px 6px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1px;
+      transition: all 0.14s;
+    }
+    .cmd-btn:nth-child(n + 4) { grid-column: span 3; }
+    .cmd-btn:hover { background: var(--deep); border-color: #7CE3E8; transform: translateY(-1px); }
+    .cmd-btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+    .cmd-btn strong { font-size: 14px; }
+    .cmd-btn { min-height: 44px; justify-content: center; }
+
+    .dock-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11.5px;
+      color: #93B7CC;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .queue-actions { justify-content: space-between; }
+    .queue-actions .btn { background: #17344D; color: #fff; border-color: #58798F; }
+    .queue-actions .btn:hover { background: #31526A; }
+    .chart-scroll { overflow-x: auto; border-radius: 8px; }
+    .chart-scroll.zoomed { max-height: max(375px, calc(100svh - 212px)); overflow: auto; }
+    .chart-scroll.zoomed #harborSvg { width: 145%; max-width: none; }
+    .plot-tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 0 8px; color: #fff; font-size: 13px; }
+
+    /* Collapsible mini history drawer */
+    .log-drawer {
+      display: none;
+      margin-top: 8px;
+      background: #F6F9FC;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 10px 12px;
+      font-size: 12px;
+      color: #364758;
+    }
+    .log-drawer.open { display: block; }
+    .log-drawer div + div { margin-top: 4px; padding-top: 4px; border-top: 1px dashed #DCE3EA; }
+    .bridge-panel .log-drawer {
+      margin: 0 14px 14px;
+      border-color: #34566E;
+      background: #142D41;
+      color: #D8E7EF;
+    }
+    .bridge-panel .log-drawer div + div { border-color: #34566E; }
+
+    /* Step 4: Berthing Stage */
+    .berth-layout {
+      display: grid;
+      grid-template-columns: 1.35fr 0.85fr;
+      gap: 18px;
+      align-items: center;
+    }
+    @media (max-width: 860px) { .berth-layout { grid-template-columns: 1fr; } }
+    .tug-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 12px; }
+    .tug-btn {
+      background: var(--tug);
+      color: #fff;
+      border: none;
+      border-radius: 9px;
+      padding: 12px 10px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      transition: all 0.14s;
+    }
+    .tug-btn:hover { background: #1A5FB4; transform: translateY(-1px); }
+    .tug-btn.brake { background: var(--navy-dark); }
+    .tug-btn:disabled { opacity: 0.5; cursor: default; transform: none; }
+    .tug-btn strong { font-size: 13.5px; }
+    .tug-btn span { font-size: 11px; opacity: 0.82; }
+
+    /* Step 5: Pilotage Certificate & Track Debrief */
+    .debrief-grid {
+      display: grid;
+      grid-template-columns: 1.35fr 0.9fr;
+      gap: 18px;
+      align-items: start;
+    }
+    @media (max-width: 880px) { .debrief-grid { grid-template-columns: 1fr; } }
+    .cert-card {
+      background: var(--paper);
+      border: 2px solid var(--navy-dark);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .cert-head {
+      background: var(--navy-dark);
+      color: #fff;
+      padding: 13px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 4px solid var(--brick);
+    }
+    .cert-body { padding: 16px; display: flex; flex-direction: column; gap: 10px; font-size: 13px; }
+
+    /* Tabs 2 & 3: Visual System & Printable Mockups */
+    .section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+    .section-head h2 { font-size: 16px; font-weight: 700; color: var(--navy-dark); }
+    .swatch-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+    .swatch-card { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: #fff; cursor: pointer; text-align: left; font: inherit; color: inherit; }
+    .swatch-card:hover { border-color: var(--deep); }
+    .swatch-card span { display: block; }
+    .swatch-color { height: 58px; }
+    .swatch-meta { padding: 9px 11px; }
+    .swatch-name { font-size: 12.5px; font-weight: 700; }
+    .swatch-code { font-size: 11px; color: var(--muted); font-family: ui-monospace, Consolas, monospace; margin-top: 2px; }
+    .icon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); gap: 10px; }
+    .icon-tile { border: 1px solid var(--border); border-radius: 10px; padding: 12px 8px; background: #FAFBFD; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+    .icon-tile span { font-size: 12px; font-weight: 700; color: var(--navy-dark); }
+    .piece-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
+    .piece-card { border: 1px solid var(--border); border-radius: 10px; padding: 12px; background: var(--paper); display: flex; flex-direction: column; gap: 7px; }
+    .piece-stage { height: 102px; background: radial-gradient(circle at 50% 60%, #E7F3F7, #CFE6EE); border-radius: 8px; display: flex; align-items: center; justify-content: center; }
+    .print-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; margin-bottom: 18px; }
+    .card-mockup { aspect-ratio: 63 / 88; border-radius: 12px; border: 2px solid var(--navy-dark); overflow: hidden; display: flex; flex-direction: column; background: #fff; }
+    .card-back-h { display: grid; grid-template-columns: 1fr 1fr; position: relative; height: 100%; }
+    .brochure-6 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    @media (max-width: 780px) { .brochure-6 { grid-template-columns: 1fr; } }
+    .b-panel { border: 1.5px dashed #8BA3B8; border-radius: 8px; padding: 12px; background: var(--paper); }
+    .b-panel h3 { font-size: 13px; color: var(--navy-dark); margin-bottom: 5px; }
+    .b-panel p { font-size: 12px; color: var(--muted); }
+
+    /* Help Modal */
+    .help-strip {
+      display: none;
+      margin-bottom: 12px;
+      padding: 12px 15px;
+      border-radius: 10px;
+      background: #FFFDF5;
+      border: 1.5px solid #EBD399;
+      font-size: 12.5px;
+      color: #463A1F;
+    }
+    .help-strip.open { display: block; }
+
+    #toast {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%) translateY(18px);
+      background: var(--navy-dark);
+      color: #fff;
+      padding: 9px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.2s ease;
+      z-index: 99;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.22);
+    }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    @media (max-width: 600px) {
+      header { position: static; }
+      .header-inner, main { padding-inline: 10px; }
+      .card, .paper-card { padding: 12px; }
+      .doc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+      .paper-card { padding: 8px; gap: 6px; }
+      .paper-card h2 { font-size: 14px; }
+      .paper-card .field-row { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; padding: 5px 7px; min-height: 51px; }
+      .paper-card .field-row strong { text-align: left; }
+      .top-actions { justify-content: flex-start; }
+      .top-actions .btn, .step-pill, .tab-btn, .stage-actions .btn, .safety-bar .btn { min-height: 44px; }
+      .tools-popover { left: 0; right: auto; }
+      .voice-bar { flex-wrap: wrap; gap: 8px; }
+      .voice-bar .stage-actions { margin-left: auto; }
+      .game-stage .voice-bar { scroll-margin-top: 10px; }
+      .boarding-box:has(.mpx-overlay.show) { aspect-ratio: auto; max-height: none; }
+      .boarding-box:has(.mpx-overlay.show) > svg { display: none !important; }
+      .mpx-overlay { position: relative; padding: 14px; }
+      #toast { max-width: calc(100vw - 24px); text-align: center; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0s !important; transition-duration: 0s !important; }
+    }
+    @page { size: A4; margin: 12mm; }
+    @media print {
+      header, .no-print, #toast { display: none !important; }
+      body { background: #fff; }
+      main { margin: 0; padding: 0; max-width: none; }
+      .tab-panel { display: none !important; }
+      #tab-print { display: block !important; }
+      .card { box-shadow: none; border: none; padding: 0; }
+      .print-grid, .brochure-6 { break-inside: avoid; }
+      .print-grid { grid-template-columns: repeat(2, 63mm); }
+      .brochure-6 { grid-template-columns: repeat(3, 1fr); }
+      #tab-print { print-color-adjust: exact; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="brand">
+      <div class="h-flag" title="国际信号旗 H 旗：我船上有引航员"><span></span><span></span></div>
+      <h1 class="brand-title">船舶进港引航</h1>
+    </div>
+    <nav class="nav-tabs" aria-label="原型内容">
+      <div role="tablist" aria-label="预览内容" class="nav-tabs" id="previewTabs">
+        <button class="tab-btn active" id="nav-sim" role="tab" aria-selected="true" aria-controls="tab-sim" onclick="switchTab(this)">引航试玩</button>
+        <button class="tab-btn" id="nav-visual" role="tab" aria-selected="false" aria-controls="tab-visual" tabindex="-1" onclick="switchTab(this)">视觉规范</button>
+        <button class="tab-btn" id="nav-print" role="tab" aria-selected="false" aria-controls="tab-print" tabindex="-1" onclick="switchTab(this)">桌游样张</button>
+      </div>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <!-- ==================== TAB 1: CLEAN 5-STEP PLAYABLE PILOTAGE FLOW ==================== -->
+  <section id="tab-sim" class="tab-panel active" role="tabpanel" aria-labelledby="nav-sim">
+    <div class="card">
+      <!-- Top Unified 5-Step Flow Bar -->
+      <div class="flow-bar">
+        <nav class="step-pills" aria-label="引航步骤">
+          <button class="step-pill active" id="sp-1" aria-current="step" onclick="goStep(1)"><span class="num">1</span>核对任务</button>
+          <button class="step-pill" id="sp-2" onclick="goStep(2)"><span class="num">2</span>乘艇登轮</button>
+          <button class="step-pill" id="sp-3" onclick="goStep(3)"><span class="num">3</span>航道指挥</button>
+          <button class="step-pill" id="sp-4" onclick="goStep(4)"><span class="num">4</span>拖轮靠泊</button>
+          <button class="step-pill" id="sp-5" onclick="goStep(5)"><span class="num">5</span>航迹复盘</button>
+        </nav>
+
+        <div class="top-actions">
+          <button class="btn" id="helpBtn" aria-expanded="false" aria-controls="helpStrip" onclick="toggleDisclosure(this)">怎么玩</button>
+          <button class="btn btn-navy" id="autoDemoBtn" onclick="runAutoDemo()">航道演示</button>
+          <button class="btn" id="resetStepBtn" onclick="resetCurrentFlow()">重置本步</button>
+          <button class="btn" id="toolsBtn" aria-expanded="false" aria-controls="toolsPopover" onclick="toggleDisclosure(this)" hidden>航道设置</button>
+
+          <!-- Clean Tucked-Away Tools Popover -->
+          <div class="tools-popover" id="toolsPopover">
+            <div class="tp-title">任务吃水</div>
+            <div class="tp-group">
+              <button class="btn btn-navy" id="sc-T01" aria-pressed="true" onclick="setScenario('T01')">8 米</button>
+              <button class="btn" id="sc-T02" aria-pressed="false" onclick="setScenario('T02')">9.5 米</button>
+            </div>
+            <div class="tp-divider"></div>
+            <div class="tp-title">海图</div>
+            <div class="tp-group">
+              <button class="btn" id="planToggleBtn" aria-pressed="true" onclick="togglePlannedLine()">计划线 · 开</button>
+              <button class="btn" id="ghostToggleBtn" aria-pressed="true" onclick="toggleGhostLine()">偏航对照 · 开</button>
+              <button class="btn" id="plotBtn" aria-pressed="false" onclick="togglePlotMode()">绘制航线</button>
+              <button class="btn" id="undoRoundBtn" onclick="undoLastRound()" disabled>撤回上一轮</button>
+            </div>
+            <div class="tp-divider"></div>
+            <div class="tp-title">航道机制</div>
+            <div class="tp-group">
+              <button class="btn btn-navy" id="pill-ap3" aria-pressed="true" onclick="setMode('ap3')">三步口令</button>
+              <button class="btn" id="pill-hybrid" aria-pressed="false" onclick="setMode('hybrid')">落点微调</button>
+              <button class="btn" id="pill-slot" aria-pressed="false" onclick="setMode('slot')">待执行槽</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Optional Simple Help Banner -->
+      <div class="help-strip" id="helpStrip"></div>
+
+      <!-- ========== STEP 1: PRE-BOARDING CHECK ========== -->
+      <div class="game-stage active" id="flow-1">
+        <div class="voice-bar">
+          <div class="voice-left">
+            <span class="speaker-tag">老引航员</span>
+            <span class="voice-text" id="s1Voice" role="status">对照任务单，点出邮件里的两处错误。</span>
+          </div>
+          <span id="s1Count" style="font-size:12px;color:#8AE7EB;font-weight:700">已改 0 / 2</span>
+        </div>
+
+        <div class="doc-grid">
+          <div class="paper-card">
+            <h2>进港邮件</h2>
+            <button class="field-row" onclick="fixField('name')"><span>船名</span><strong>船舶 A</strong></button>
+            <button class="field-row" onclick="fixField('length')"><span>船长</span><strong>198 米</strong></button>
+            <button class="field-row" id="errDraft" onclick="fixField('draft')"><span>吃水</span><strong>6.5 米</strong></button>
+            <button class="field-row" onclick="fixField('berth')"><span>泊位</span><strong>3 号泊位</strong></button>
+            <button class="field-row" id="errTug" onclick="fixField('tug')"><span>拖轮</span><strong>1 艘</strong></button>
+          </div>
+          <div class="paper-card ref">
+            <h2>引航任务单</h2>
+            <div class="field-row"><span>船名</span><strong>船舶 A</strong></div>
+            <div class="field-row"><span>船长</span><strong>198 米</strong></div>
+            <div class="field-row"><span>吃水</span><strong id="taskDraft">8 米</strong></div>
+            <div class="field-row"><span>泊位</span><strong>3 号泊位</strong></div>
+            <div class="field-row"><span>拖轮</span><strong>首尾各 1 艘</strong></div>
+          </div>
+        </div>
+
+        <div class="stage-actions">
+          <button class="btn btn-safe" id="s1NextBtn" disabled onclick="goStep(2)">乘艇出发 →</button>
+        </div>
+      </div>
+
+      <!-- ========== STEP 2: BOARDING & CAPTAIN MPX ========== -->
+      <div class="game-stage" id="flow-2">
+        <div class="voice-bar">
+          <div class="voice-left">
+            <span class="speaker-tag">老引航员</span>
+            <span class="voice-text" id="boardStatus" role="status">圆点进入绿框时，按「登轮」。</span>
+          </div>
+          <button class="btn btn-primary" id="boardActionBtn" onclick="attemptBoarding()">登轮</button>
+        </div>
+
+        <div class="boarding-box">
+          <svg viewBox="0 0 960 440" style="width:100%;height:100%;display:block">
+            <rect x="640" y="0" width="320" height="320" fill="#2B3E5A"/>
+            <rect x="640" y="286" width="320" height="44" fill="#B83B32"/>
+            <line x1="628" y1="55" x2="628" y2="265" stroke="#DFB975" stroke-width="4"/>
+            <line x1="650" y1="55" x2="650" y2="265" stroke="#DFB975" stroke-width="4"/>
+            <g stroke="#F5EFE4" stroke-width="5">
+              <line x1="624" y1="85" x2="654" y2="85"/><line x1="624" y1="120" x2="654" y2="120"/>
+              <line x1="624" y1="155" x2="654" y2="155"/><line x1="624" y1="190" x2="654" y2="190"/>
+              <line x1="624" y1="225" x2="654" y2="225"/><line x1="624" y1="260" x2="654" y2="260"/>
+            </g>
+            <rect x="572" y="213.5" width="18" height="37" rx="9" fill="rgba(30,158,104,0.38)" stroke="#1E9E68" stroke-width="2.5"/>
+            <g id="launchGroup">
+              <polygon points="290,295 320,265 565,265 585,295" fill="#D94B3D"/>
+              <polygon points="340,265 362,226 460,226 476,265" fill="#F5EFE4"/>
+              <rect x="405" y="235" width="38" height="17" fill="#1E3448"/>
+              <rect x="530" y="234" width="16" height="22" rx="3" fill="#F26B1D"/>
+              <circle cx="538" cy="224" r="8" fill="#FFFFFF"/>
+              <circle id="alignDot" cx="581" cy="232" r="6.5" fill="#E8A317"/>
+            </g>
+            <path d="M0,308 Q120,294 240,308 T480,308 T720,308 T960,308 L960,440 L0,440 Z" fill="#0B7D96" opacity="0.88"/>
+          </svg>
+
+          <!-- Brief Captain MPX Handover Overlay -->
+          <div class="mpx-overlay" id="mpxOverlay">
+            <h2 style="font-size:18px;color:#7CE3E8">驾驶台交接</h2>
+            <div class="mpx-bubble">
+              <strong style="color:#93C5FD">船长</strong>　船舶 A 吃水 <strong id="captainDraft">8 米</strong>。大船转向和减速都需要时间，记得提前发令。
+            </div>
+            <div class="mpx-bubble">
+              <strong style="color:#FDE68A">老引航员</strong>　沿深水航道绕过灯塔岛，去 3 号泊位。
+            </div>
+            <button class="btn btn-safe" id="enterChannelBtn" onclick="goStep(3)">进入航道 →</button>
+          </div>
+        </div>
+
+        <div class="safety-bar">
+          <span>登轮属于专业作业，请勿模仿。</span>
+          <button class="btn" id="skipBoardBtn" onclick="completeBoardingDemo()">跳过登轮</button>
+        </div>
+      </div>
+
+      <!-- ========== STEP 3: CLEAN FULL-WIDTH CHANNEL PILOTING ========== -->
+      <div class="game-stage" id="flow-3">
+        <!-- Single Clean Character Voice Line -->
+        <div class="voice-bar">
+          <div class="voice-left">
+            <span class="speaker-tag" id="speakerTag">老引航员</span>
+            <span class="voice-text" id="statusMsg" role="status">用「加速」起步，沿浅滩南侧出发，到东侧水域再转入港。</span>
+          </div>
+          <div class="stage-actions">
+            <button class="btn log-toggle" id="logBtn" aria-expanded="false" aria-controls="logDrawer" onclick="toggleDisclosure(this)">通话记录</button>
+          </div>
+        </div>
+        <div class="channel-workspace">
+          <div class="channel-chart">
+            <div class="chart-key">
+              <div class="legend-items chart-legend">
+                <span><i class="dot-sq" style="background:var(--deep)"></i>深水 12 米</span>
+                <span><i class="dot-sq" style="background:var(--warn)"></i><span id="shoalLegend">浅水 9 米</span></span>
+                <span><i class="dot-sq" style="background:var(--shoal)"></i>浅滩 6 米</span>
+              </div>
+              <button class="btn chart-zoom" id="chartZoomBtn" aria-pressed="false" aria-controls="chartScroll" onclick="toggleChartZoom()">放大海图</button>
+              <details class="chart-legend">
+                <summary>航迹与海况图例</summary>
+                <div class="legend-items">
+                  <span>白虚线 · 计划航线</span><span>白实线 · 实际航迹</span><span>黄虚线 · 静水预估</span>
+                  <span>白箭头 · 横流</span><span>黄箭头 · 北风</span><span>橙色小船 · 渔船</span>
+                </div>
+              </details>
+            </div>
+            <div class="board-frame channel-map">
+              <div class="plot-tools" id="plotTools" hidden>
+                <span>在可通航水域添加途经点。</span>
+                <button class="btn" id="finishPlotBtn" onclick="togglePlotMode()">结束绘制</button>
+              </div>
+              <div class="chart-scroll" id="chartScroll" role="region" aria-label="海图视窗">
+                <svg id="harborSvg" aria-label="港区航道海图" xmlns="http://www.w3.org/2000/svg"></svg>
+              </div>
+            </div>
+          </div>
+
+          <aside class="bridge-panel" aria-labelledby="bridgeTitle">
+            <div class="bridge-status">
+              <div class="bridge-status-head">
+                <h2 id="bridgeTitle">驾驶台</h2>
+                <span id="kpiTurn">第 1 轮</span>
+              </div>
+              <div class="hud-chips">
+                <span class="hud-chip">速度<strong id="kpiSpeed">停船</strong></span>
+                <span class="hud-chip">航向<strong id="kpiHeading">朝东 · 直行</strong></span>
+                <span class="hud-chip">水深<strong id="coordDisplay">12 米（安全）</strong></span>
+                <span class="hud-chip">吃水<strong id="draftVal">8 米</strong></span>
+              </div>
+            </div>
+            <div class="bridge-dock" id="apQueueBar">
+              <div class="slots-3">
+                <div class="b-slot selected" id="apSlot-0">
+                  <button class="slot-select" aria-pressed="true" onclick="selectApSlot(0)"><span>第1步</span><strong id="apVal-0">保持</strong></button>
+                  <button class="slot-x" aria-label="清除第 1 步口令" onclick="clearApSlot(0, true)">×</button>
+                </div>
+                <div class="b-slot" id="apSlot-1">
+                  <button class="slot-select" aria-pressed="false" onclick="selectApSlot(1)"><span>第2步</span><strong id="apVal-1">保持</strong></button>
+                  <button class="slot-x" aria-label="清除第 2 步口令" onclick="clearApSlot(1, true)">×</button>
+                </div>
+                <div class="b-slot" id="apSlot-2">
+                  <button class="slot-select" aria-pressed="false" onclick="selectApSlot(2)"><span>第3步</span><strong id="apVal-2">保持</strong></button>
+                  <button class="slot-x" aria-label="清除第 3 步口令" onclick="clearApSlot(2, true)">×</button>
+                </div>
+              </div>
+
+              <div class="cmd-row">
+                <button class="cmd-btn" data-command="port" title="左舵 · 1"><strong>左转</strong></button>
+                <button class="cmd-btn" data-command="midships" title="正舵 · 2"><strong>回正</strong></button>
+                <button class="cmd-btn" data-command="starboard" title="右舵 · 3"><strong>右转</strong></button>
+                <button class="cmd-btn" data-command="ahead" title="进车 · 4"><strong>加速</strong></button>
+                <button class="cmd-btn" data-command="slow" title="减车 · 5"><strong>减速</strong></button>
+              </div>
+              <button class="send-btn" id="apConfirmBtn" onclick="sim.finished ? goStep(4) : confirmApRound()">执行本轮 →</button>
+              <div class="stage-actions queue-actions">
+                <button class="btn" id="apSkipBeatBtn" onclick="skipCurrentApSlot()">本步保持</button>
+                <button class="btn" id="apClearAllBtn" onclick="clearAllApSlots()">清空口令</button>
+              </div>
+            </div>
+
+            <div class="bridge-dock" id="legacyBar" style="display:none">
+              <div class="cmd-row">
+                <button class="cmd-btn" data-command="port" title="左舵"><strong>左转</strong></button>
+                <button class="cmd-btn" data-command="midships" title="正舵"><strong>回正</strong></button>
+                <button class="cmd-btn" data-command="starboard" title="右舵"><strong>右转</strong></button>
+                <button class="cmd-btn" data-command="ahead" title="进车"><strong>加速</strong></button>
+                <button class="cmd-btn" data-command="slow" title="减车"><strong>减速</strong></button>
+              </div>
+              <div class="dock-foot">
+                <span id="legacyInfo">对照模式运行中</span>
+                <button class="btn" id="returnApBtn" onclick="setMode('ap3'); document.querySelector('#apSlot-0 .slot-select').focus()">切回三步口令</button>
+                <button class="btn btn-safe" id="enterBerthBtn" onclick="goStep(4)" hidden>开始靠泊 →</button>
+              </div>
+            </div>
+            <div class="log-drawer" id="logDrawer"></div>
+          </aside>
+        </div>
+      </div>
+
+      <!-- ========== STEP 4: TUG BERTHING ========== -->
+      <div class="game-stage" id="flow-4">
+        <div class="voice-bar">
+          <div class="voice-left">
+            <span class="speaker-tag tug" id="berthSpeaker">拖轮组</span>
+            <span class="voice-text" id="berthMsg" role="status">把偏角调进 ±5°，以慢速靠岸。</span>
+          </div>
+        </div>
+
+        <div class="berth-layout">
+          <svg id="berthSvg" viewBox="0 0 600 326" style="width:100%;height:auto;border-radius:12px;background:var(--deep);border:2px solid var(--navy-dark)"></svg>
+          <div>
+            <div class="hud-chips" style="margin-bottom:10px">
+              <span class="hud-chip">离岸<strong id="bDist">4 步</strong></span>
+              <span class="hud-chip">偏角<strong id="bAngle">+15°</strong></span>
+              <span class="hud-chip">速度<strong id="bSpeed">慢</strong></span>
+            </div>
+            <div class="tug-grid">
+              <button class="tug-btn" onclick="berthAction('bow')"><strong>推船头</strong><span>偏角 −5°</span></button>
+              <button class="tug-btn" onclick="berthAction('stern')"><strong>推船尾</strong><span>偏角 +5°</span></button>
+              <button class="tug-btn" onclick="berthAction('push')"><strong>同时顶推</strong><span>速度 +1 档</span></button>
+              <button class="tug-btn brake" onclick="berthAction('brake')"><strong>减速</strong><span>速度 −1 档</span></button>
+            </div>
+            <div style="margin-top:12px;display:none" id="berthDoneBar">
+              <button class="btn btn-safe" id="enterDebriefBtn" style="width:100%;padding:10px;font-size:14px" onclick="goStep(5)">查看引航记录 →</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ========== STEP 5: PILOTAGE CERTIFICATE & TRACK DEBRIEF ========== -->
+      <div class="game-stage" id="flow-5">
+        <div class="voice-bar">
+          <div class="voice-left">
+            <span class="speaker-tag captain">船长</span>
+            <span class="voice-text" id="certVoice">航迹随任务进度更新。</span>
+          </div>
+          <button class="btn btn-primary" onclick="restartWholeMission()">重新开始任务</button>
+        </div>
+
+        <div class="debrief-grid">
+          <div class="board-frame">
+            <svg id="debriefSvg" aria-label="复盘航迹海图" style="width:100%;height:auto;display:block;border-radius:8px;background:var(--deep)"></svg>
+          </div>
+          <div class="cert-card">
+            <div class="cert-head">
+              <div>
+                <h2 id="certTitle" style="font-size:15px">引航记录</h2>
+              </div>
+              <div class="h-flag"><span></span><span></span></div>
+            </div>
+            <div class="cert-body">
+              <div class="field-row"><span>引航船舶</span><strong>船舶 A（集装箱船）</strong></div>
+              <div class="field-row"><span>吃水 / 泊位</span><strong id="certDraftBerth">8.0 米 → 3 号泊位</strong></div>
+              <div class="field-row"><span>航道进度</span><strong id="certChannel"></strong></div>
+              <div class="field-row"><span>航道口令</span><strong id="certCommands"></strong></div>
+              <div class="field-row"><span>浅水预警 / 搁浅</span><strong id="certRisk"></strong></div>
+              <div class="field-row"><span>靠泊偏角</span><strong id="certAngle"></strong></div>
+              <div style="background:#EEF6FA;border-radius:8px;padding:10px 12px;font-size:13px;color:#1F3A52" id="certComment" hidden></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 2: VISUAL SYSTEM ==================== -->
+  <section id="tab-visual" class="tab-panel" role="tabpanel" aria-labelledby="nav-visual" tabindex="0">
+    <div class="card" style="margin-bottom:16px">
+      <div class="section-head">
+        <h2>色板</h2>
+      </div>
+      <div class="swatch-grid" id="swatchGrid"></div>
+    </div>
+
+    <div class="card" style="margin-bottom:16px">
+      <div class="section-head">
+        <h2>图形符号</h2>
+      </div>
+      <div class="icon-grid" id="iconGrid"></div>
+    </div>
+
+    <div class="card">
+      <div class="section-head">
+        <h2>棋子造型</h2>
+      </div>
+      <div class="piece-grid">
+        <div class="piece-card">
+          <div class="piece-stage">
+            <svg viewBox="0 0 180 90" width="150">
+              <polygon points="18,45 44,20 156,20 162,32 162,58 156,70 44,70" fill="#C83E37" stroke="#7A1D19" stroke-width="2"/>
+              <rect x="46" y="27" width="22" height="16" fill="#EE6A52"/><rect x="72" y="27" width="22" height="16" fill="#2A528A"/>
+              <rect x="98" y="27" width="22" height="16" fill="#EE6A52"/><rect x="46" y="47" width="22" height="16" fill="#2A528A"/>
+              <rect x="72" y="47" width="22" height="16" fill="#EE6A52"/><rect x="98" y="47" width="22" height="16" fill="#2A528A"/>
+              <rect x="128" y="26" width="22" height="38" rx="2" fill="#F5EFE4" stroke="#B8A992" stroke-width="1.5"/>
+            </svg>
+          </div>
+          <strong>集装箱船</strong>
+        </div>
+        <div class="piece-card">
+          <div class="piece-stage">
+            <svg viewBox="0 0 160 90" width="135">
+              <g transform="translate(20,18)"><polygon points="24,6 42,18 42,50 6,50 6,18" fill="#2374D8" stroke="#12458A" stroke-width="2"/><rect x="14" y="22" width="20" height="16" rx="2" fill="#F5EFE4"/></g>
+              <g transform="translate(92,18)"><polygon points="24,6 42,18 42,50 6,50 6,18" fill="#2374D8" stroke="#12458A" stroke-width="2"/><rect x="14" y="22" width="20" height="16" rx="2" fill="#F5EFE4"/></g>
+            </svg>
+          </div>
+          <strong>拖轮</strong>
+        </div>
+        <div class="piece-card">
+          <div class="piece-stage">
+            <svg viewBox="0 0 160 90" width="130">
+              <polygon points="28,58 46,36 126,36 138,58" fill="#D94B3D" stroke="#8C261D" stroke-width="2"/>
+              <polygon points="62,36 74,20 112,20 118,36" fill="#F5EFE4" stroke="#B6A58B" stroke-width="1.5"/>
+              <path d="M18,64 Q45,58 75,64 T142,64" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <strong>引航艇</strong>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 3: TABLETOP VISUAL MOCKUPS (RULES PAUSED) ==================== -->
+  <section id="tab-print" class="tab-panel" role="tabpanel" aria-labelledby="nav-print" tabindex="0">
+    <div class="card" style="margin-bottom:16px">
+      <div class="section-head">
+        <h2>任务卡样张</h2>
+        <button class="btn btn-primary no-print" onclick="window.print()">打印 A4 样张</button>
+      </div>
+      <div class="print-grid">
+        <div class="card-mockup">
+          <div style="background:var(--brick);color:#fff;padding:10px 12px;display:flex;justify-content:space-between;align-items:center">
+            <strong style="font-size:13px">进港任务卡</strong>
+          </div>
+          <div style="padding:12px;flex:1;background:var(--cream);display:flex;flex-direction:column;justify-content:space-between;font-size:12px">
+            <div>
+              <strong style="font-size:15px;color:var(--navy-dark)">集装箱船 · 船舶 A</strong>
+              <div style="margin-top:8px;display:grid;gap:5px">
+                <div>船长：<strong>198 米</strong></div>
+                <div>吃水：<strong style="color:var(--brick);font-size:14px">8.0 米</strong></div>
+                <div>泊位：<strong>3 号泊位</strong></div>
+                <div>拖轮：<strong>2 艘（首 / 尾）</strong></div>
+              </div>
+            </div>
+            <div style="border-top:1px solid #D5CBB8;padding-top:8px;font-size:12px;color:var(--muted)">水深 6 米禁入，9 米慢行。</div>
+          </div>
+        </div>
+        <div class="card-mockup">
+          <div class="card-back-h">
+            <div style="background:var(--cream)"></div>
+            <div style="background:var(--brick)"></div>
+            <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center">
+              <div style="width:66px;height:66px;border-radius:50%;background:var(--navy-dark);border:3px solid #fff;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:22px">H</div>
+              <div style="margin-top:9px;background:rgba(15,39,59,0.88);color:#fff;padding:3px 10px;border-radius:999px;font-size:10px">我船上有引航员</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-head">
+        <h2>引航工作折页</h2>
+      </div>
+      <div class="brochure-6">
+        <div class="b-panel"><h3>封面</h3><p>H 旗与集装箱船</p></div>
+        <div class="b-panel"><h3>封底</h3><p>配件清单与登轮安全</p></div>
+        <div class="b-panel"><h3>核对与登轮</h3><p>水深对照与登轮分镜</p></div>
+        <div class="b-panel"><h3>航道引航</h3><p>口令复诵与船舶惯性</p></div>
+        <div class="b-panel"><h3>桌游玩法</h3></div>
+        <div class="b-panel"><h3>靠泊与复盘</h3><p>泊位刻度与任务印章</p></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="toast" role="status"></div>
+
+<script>
+  // ==================== HARBOR GRID ====================
+  const MAP_CODES = [
+    'LLLLLLLLLQQQQBBBQQQQQLLLLL', // 1: N1–P1, 3 号泊位
+    'LLLLLLLLSSWDDZZZDDDDWSSLLL', // 2: 泊位接入区
+    'LLLLLLLSSWDDDDDDDDDDDDWSSL',
+    'LLLLLLSSSSSSSWDDDDDDDDDWSS', // 4: 渔船横穿水域
+    'LLLLLSSSSSLLSSWDCCCCCDDWSS',
+    'LLLLLSSSSLLLSSWDCCCCCDDWSS', // 6: 灯塔岛和横流带
+    'LLSLLSSSSSLLSSWDDDDDDDWSSL',
+    'LSSLLSSWWWWWWDDDDDDDDDWSSL',
+    'LWDWSSSSSSSSSSWDDDDWDDDWSS',
+    'DDDDWSSSSSSSSSSWDDDDDDDWSS',
+    'DDDDDWSSSSSSSSSWDDDDDWWWSS',
+    'DDDDDDDWSSSSSSWDDDDDDWWSSL',
+    'DDDDDDDDDDDDDDDDDDDDDDDWWL',
+    'DDDDDDDDDDDDDDDDDDDDDDWWSS', // 14: 外海起航点 E14
+    'DDDDDDDDDDDDDDDDDDDDWWWSSS',
+    'DDDDDDDDDDDDDDDDDDWWSSSLLL'
+  ];
+  const ROWS = MAP_CODES.length;
+  const COLS = MAP_CODES[0].length;
+  const CELL = 44;
+  const PAD_X = 36, PAD_Y = 30;
+  const COL_NAMES = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.slice(0, COLS);
+  const CODE_TO_TYPE = { L:'land', Q:'quay', B:'berth', Z:'berthZone', D:'deep12', W:'warn9', S:'shallow6', C:'current' };
+  const MAP_STR = MAP_CODES.map(row => row.split('').map(ch => CODE_TO_TYPE[ch]));
+  const MAP_VIEWBOX = `0 0 ${PAD_X + COLS * CELL + 16} ${PAD_Y + ROWS * CELL + 14}`;
+  const START_POS = { x: 4, y: 13 };
+  const BERTH_COLUMN = MAP_CODES[0].indexOf('B');
+
+  const DEFAULT_PLANNED = [[START_POS.x, START_POS.y],[15,13],[21,7],[21,5],[19,4],[18,3],[14,1]];
+  let plannedRoute = DEFAULT_PLANNED.map(p => [...p]);
+  let plotMode = false;
+
+  const DIRS8 = [
+    { name:'朝东', dx:1, dy:0, deg:0 },
+    { name:'朝东北', dx:1, dy:-1, deg:-45 },
+    { name:'朝北', dx:0, dy:-1, deg:-90 },
+    { name:'朝西北', dx:-1, dy:-1, deg:-135 },
+    { name:'朝西', dx:-1, dy:0, deg:180 },
+    { name:'朝西南', dx:-1, dy:1, deg:135 },
+    { name:'朝南', dx:0, dy:1, deg:90 },
+    { name:'朝东南', dx:1, dy:1, deg:45 }
+  ];
+
+  const CMD_SHORT = { port:'左转', midships:'回正', starboard:'右转', ahead:'加速', slow:'减速' };
+
+  const FISH_PATH = [14, 15, 16, 17, 18, 19, 18, 17, 16, 15];
+  const FISH_ROW = 3;
+  function getFishPos(beatNum) { return { x: FISH_PATH[beatNum % FISH_PATH.length], y: FISH_ROW }; }
+  function isWindCell(x, y) { return (y === 1 || y === 2) && (x === 16 || x === 17); }
+  function isDeepDraft() { return scenario === 'T02'; }
+
+  // ==================== FLOW & SIMULATOR STATE ====================
+  let currentStep = 1;
+  const completedSteps = { 1: false, 2: false, 3: false, 4: false, 5: false };
+  let mode = 'ap3'; // 'ap3' | 'hybrid' | 'slot'
+  let scenario = 'T01';
+  let showPlanned = true;
+  let showGhost = true;
+  let previewCommand = null;
+  let roundTimer = null;
+  let autoDemoTimer = null;
+  let autoDemoActive = false;
+  let historyStack = [];
+  const startingVoice = '用「加速」起步，沿浅滩南侧出发，到东侧水域再转入港。';
+
+  let sim = {};
+  function initSimState() {
+    stopAutoDemo();
+    clearTimeout(roundTimer);
+    previewCommand = null;
+    historyStack = [];
+    completedSteps[3] = false;
+    completedSteps[5] = false;
+    sim = {
+      pos: { ...START_POS },
+      vel: { dx: 1, dy: 0 },
+      dirIdx: 0,
+      speed: mode === 'ap3' ? 0 : (mode === 'slot' ? 2 : 1),
+      drift: '',
+      queue: ['midships'],
+      apQueue: [null, null, null],
+      apCursor: 0,
+      executingBeat: -1,
+      round: 1,
+      totalApUsed: 0,
+      lastGhostPreview: null,
+      vtsBendDone: false,
+      tugCallDone: false,
+      radioLog: [],
+      trail: [{ ...START_POS }],
+      lastSafe: { ...START_POS },
+      lastSafeDir: 0,
+      warnCells: [],
+      groundCells: [],
+      turn: 0,
+      finished: false
+    };
+    setVoice('', '老引航员', startingVoice);
+  }
+
+  function stopAutoDemo() {
+    clearTimeout(autoDemoTimer);
+    autoDemoActive = false;
+    document.getElementById('autoDemoBtn').textContent = '航道演示';
+  }
+
+  function setVoice(roleClass, roleName, msg, record) {
+    const tag = document.getElementById('speakerTag');
+    tag.className = 'speaker-tag ' + (roleClass || '');
+    tag.textContent = roleName;
+    document.getElementById('statusMsg').textContent = msg;
+    if (record !== false) {
+      sim.radioLog.unshift(`【${roleName}】${msg}`);
+      if (sim.radioLog.length > 6) sim.radioLog.pop();
+      renderLogDrawer();
+    }
+  }
+
+  function renderLogDrawer() {
+    const el = document.getElementById('logDrawer');
+    el.innerHTML = sim.radioLog.map(line => `<div>${line}</div>`).join('');
+  }
+  // ==================== 5-STEP FLOW NAVIGATION ====================
+  function updateFlowPills() {
+    for (let i = 1; i <= 5; i++) {
+      const el = document.getElementById('sp-' + i);
+      el.classList.toggle('active', i === currentStep);
+      el.classList.toggle('done', i !== currentStep && completedSteps[i]);
+      if (i === currentStep) el.setAttribute('aria-current', 'step');
+      else el.removeAttribute('aria-current');
+    }
+  }
+
+  function goStep(n, moveFocus = true) {
+    if (n !== 3) stopAutoDemo();
+    setDisclosure(document.getElementById('toolsBtn'), false);
+    currentStep = n;
+    for (let i = 1; i <= 5; i++) {
+      document.getElementById('flow-' + i).classList.toggle('active', i === n);
+    }
+    document.getElementById('toolsBtn').hidden = n !== 3;
+    document.getElementById('resetStepBtn').hidden = n === 5;
+    if (n === 5) completedSteps[5] = sim.finished && berth.done;
+    updateFlowPills();
+    updateHelp();
+    if (n === 3) renderHarbor();
+    if (n === 4) renderBerth();
+    if (n === 5) renderDebrief();
+    syncBoardingAnimation();
+    if (moveFocus) {
+      const voice = document.querySelector('#flow-' + n + ' .voice-bar');
+      voice.tabIndex = -1;
+      voice.focus({ preventScroll: true });
+      voice.scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  // Step 1: Document Check
+  const draftText = () => isDeepDraft() ? '9.5 米' : '8 米';
+  const documentPrompt = '对照任务单，点出邮件里的两处错误。';
+  const mailFields = { draft: 'errDraft', tug: 'errTug' };
+  const fixedFields = new Set();
+  function fixField(key) {
+    if (completedSteps[1] || fixedFields.has(key)) return;
+    const voice = document.getElementById('s1Voice');
+    if (!Object.hasOwn(mailFields, key)) {
+      voice.textContent = '这项一致，再看看其他字段。';
+      return;
+    }
+    fixedFields.add(key);
+    const el = document.getElementById(mailFields[key]);
+    el.classList.add('fixed');
+    el.setAttribute('aria-disabled', 'true');
+    el.querySelector('strong').textContent = key === 'draft' ? `${draftText()} ✓` : '2 艘 ✓';
+    const done = fixedFields.size === 2;
+    document.getElementById('s1Count').textContent = `已改 ${fixedFields.size} / 2`;
+    document.getElementById('s1NextBtn').disabled = !done;
+    voice.textContent = done ? '已核对，准备乘艇出发。' : '已修正一处，还有一处。';
+    completedSteps[1] = done;
+    updateFlowPills();
+  }
+  function resetDocumentCheck() {
+    fixedFields.clear();
+    completedSteps[1] = false;
+    for (const [key, id] of Object.entries(mailFields)) {
+      const field = document.getElementById(id);
+      field.classList.remove('fixed');
+      field.removeAttribute('aria-disabled');
+      field.querySelector('strong').textContent = key === 'draft' ? '6.5 米' : '1 艘';
+    }
+    document.getElementById('taskDraft').textContent = draftText();
+    document.getElementById('captainDraft').textContent = draftText();
+    document.getElementById('s1Voice').textContent = documentPrompt;
+    document.getElementById('s1Count').textContent = '已改 0 / 2';
+    document.getElementById('s1NextBtn').disabled = true;
+    updateFlowPills();
+  }
+
+  // Step 2: Boarding Animation + MPX
+  let waveY = 0;
+  let boardingFrame = null;
+  let boardingStart = null;
+  const boardingPrompt = '圆点进入绿框时，按「登轮」。';
+  function animateBoarding(now) {
+    boardingStart ??= now;
+    waveY = Math.sin((now - boardingStart) * 0.003 + Math.PI / 2) * 24;
+    document.getElementById('launchGroup').setAttribute('transform', `translate(0,${waveY.toFixed(1)})`);
+    document.getElementById('alignDot').setAttribute('fill', Math.abs(waveY) <= 12 ? '#1E9E68' : '#E8A317');
+    boardingFrame = requestAnimationFrame(animateBoarding);
+  }
+  function syncBoardingAnimation() {
+    const show = currentStep === 2 && !completedSteps[2] && document.getElementById('tab-sim').classList.contains('active');
+    if (show && boardingFrame === null) {
+      boardingStart = null;
+      waveY = 24;
+      boardingFrame = requestAnimationFrame(animateBoarding);
+    } else if (!show && boardingFrame !== null) {
+      cancelAnimationFrame(boardingFrame);
+      boardingFrame = null;
+    }
+  }
+  function attemptBoarding() {
+    if (Math.abs(waveY) <= 12) {
+      completeBoardingDemo();
+    } else {
+      document.getElementById('boardStatus').textContent = '还没对齐。等圆点进入绿框再按。';
+    }
+  }
+  function completeBoardingDemo() {
+    completedSteps[2] = true;
+    updateFlowPills();
+    syncBoardingAnimation();
+    document.getElementById('boardStatus').textContent = '已登轮。';
+    document.getElementById('boardActionBtn').hidden = true;
+    document.getElementById('skipBoardBtn').hidden = true;
+    document.getElementById('mpxOverlay').classList.add('show');
+    document.getElementById('enterChannelBtn').focus();
+  }
+  function resetBoarding() {
+    completedSteps[2] = false;
+    document.getElementById('boardStatus').textContent = boardingPrompt;
+    document.getElementById('boardActionBtn').hidden = false;
+    document.getElementById('skipBoardBtn').hidden = false;
+    document.getElementById('mpxOverlay').classList.remove('show');
+    syncBoardingAnimation();
+    boardingStart = null;
+    waveY = 24;
+    updateFlowPills();
+  }
+
+  // ==================== STEP 3: 3-BEAT REAL-INERTIA ENGINE ====================
+  function cellCenter(x, y) { return { cx: PAD_X + x * CELL + CELL / 2, cy: PAD_Y + y * CELL + CELL / 2 }; }
+  function coordLabel(x, y) { return (x < 0 || x >= COLS || y < 0 || y >= ROWS) ? '越界' : COL_NAMES[x] + (y + 1); }
+  function cellType(x, y) { return (x < 0 || x >= COLS || y < 0 || y >= ROWS) ? 'land' : MAP_STR[y][x]; }
+  function depthFriendly(t) {
+    if (t === 'deep12' || t === 'current' || t === 'berthZone') return '12 米（安全）';
+    if (t === 'warn9') return isDeepDraft() ? '9 米（太浅）' : '9 米（浅水小心）';
+    if (t === 'shallow6') return '6 米（搁浅区）';
+    return '陆岸';
+  }
+
+  function stepCheckCollision(from, to) {
+    const steps = Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y), 1);
+    for (let i = 1; i <= steps; i++) {
+      const ix = Math.round(from.x + (to.x - from.x) * (i / steps));
+      const iy = Math.round(from.y + (to.y - from.y) * (i / steps));
+      const t = cellType(ix, iy);
+      if (t === 'land' || t === 'quay' || t === 'berth' || t === 'shallow6' || (isDeepDraft() && t === 'warn9')) {
+        return { hit: true, type: t, x: ix, y: iy };
+      }
+    }
+    return { hit: false };
+  }
+
+  function stepAp3Beat(state, cmd, beatAfter, applyEnv) {
+    const x = state.pos.x, y = state.pos.y;
+    let d = state.dirIdx, spd = state.speed, iner = state.drift;
+    let reply = '';
+
+    if (cmd === 'ahead') {
+      spd = Math.min(2, spd + 1);
+      if (spd > 0 && iner === 'L') { d = (d + 1) % 8; reply = '加速收到！船顺着惯性继续往左拐了一点。'; }
+      else if (spd > 0 && iner === 'R') { d = (d + 7) % 8; reply = '加速收到！船顺着惯性继续往右拐了一点。'; }
+      else { reply = spd === 1 ? '加速收到！大船起步慢速前进。' : '加速收到！已提速到快档，过弯记得早点准备。'; }
+    } else if (cmd === 'slow') {
+      spd = Math.max(0, spd - 1);
+      if (spd > 0 && iner === 'L') { d = (d + 1) % 8; reply = '减速收到！船顺着左惯性又偏了一点。'; }
+      else if (spd > 0 && iner === 'R') { d = (d + 7) % 8; reply = '减速收到！船顺着右惯性又偏了一点。'; }
+      else { reply = spd === 0 ? '减速收到！大船已慢慢停稳。' : '减速收到！已经降为慢速，好控制多了。'; }
+    } else if (cmd === 'port') {
+      if (iner === 'R') {
+        iner = '';
+        reply = '左舵收到！已经把往右偏的劲儿刹住了，船头稳住！';
+      } else {
+        iner = 'L';
+        if (spd > 0) d = (d + 1) % 8;
+        reply = spd > 0 ? '左舵收到！船头开始向左转了。' : '左舵已准备好，加速就会往左转。';
+      }
+    } else if (cmd === 'starboard') {
+      if (iner === 'L') {
+        iner = '';
+        reply = '右舵收到！已经把往左偏的劲儿刹住了，船头稳住！';
+      } else {
+        iner = 'R';
+        if (spd > 0) d = (d + 7) % 8;
+        reply = spd > 0 ? '右舵收到！船头开始向右转了。' : '右舵已准备好，加速就会往右转。';
+      }
+    } else if (cmd === 'midships') {
+      if (iner === 'L') {
+        if (spd > 0) d = (d + 1) % 8;
+        iner = '';
+        reply = '正舵收到！大船惯性大，又往左滑了一步才拉直。';
+      } else if (iner === 'R') {
+        if (spd > 0) d = (d + 7) % 8;
+        iner = '';
+        reply = '正舵收到！大船惯性大，又往右滑了一步才拉直。';
+      } else {
+        reply = '正舵收到！船头稳稳走直线。';
+      }
+    } else {
+      if (spd > 0 && iner === 'L') { d = (d + 1) % 8; reply = '没下新口令，船顺着左偏惯性继续往左拐！'; }
+      else if (spd > 0 && iner === 'R') { d = (d + 7) % 8; reply = '没下新口令，船顺着右偏惯性继续往右拐！'; }
+      else { reply = spd > 0 ? '保持当前舵车，平稳往前滑行。' : '大船原地待命，等你下加速口令。'; }
+    }
+
+    const dirVec = DIRS8[d];
+    let tx = x + dirVec.dx * spd, ty = y + dirVec.dy * spd;
+    const col1 = stepCheckCollision({ x, y }, { x: tx, y: ty });
+    if (col1.hit) return { hit: true, hitInfo: col1, reply, dirIdx: d, speed: spd, drift: iner };
+
+    let currentPushed = false, windPushed = false, squatTriggered = false;
+    if (applyEnv) {
+      const fp = getFishPos(beatAfter);
+      const steps = Math.max(Math.abs(tx - x), Math.abs(ty - y), 1);
+      for (let i = 1; i <= steps; i++) {
+        const ix = Math.round(x + (tx - x) * (i / steps));
+        const iy = Math.round(y + (ty - y) * (i / steps));
+        if (ix === fp.x && iy === fp.y) {
+          return { hit: true, fishHit: true, hitInfo: { x: fp.x, y: fp.y, type: 'fish' }, reply, dirIdx: d, speed: spd, drift: iner };
+        }
+      }
+      if (cellType(tx, ty) === 'current') {
+        const ntx = tx - 1, nty = ty;
+        const col2 = stepCheckCollision({ x: tx, y: ty }, { x: ntx, y: nty });
+        if (col2.hit) return { hit: true, currentHit: true, hitInfo: col2, reply, dirIdx: d, speed: spd, drift: iner };
+        tx = ntx; ty = nty; currentPushed = true;
+      }
+      if (isWindCell(tx, ty) && spd <= 1) {
+        const ntx = tx, nty = ty + 1;
+        if (!stepCheckCollision({ x: tx, y: ty }, { x: ntx, y: nty }).hit) {
+          tx = ntx; ty = nty; windPushed = true;
+        }
+      }
+      if (cellType(tx, ty) === 'warn9' && spd >= 2) {
+        spd = 1; squatTriggered = true;
+      }
+    }
+    return { hit: false, pos: { x: tx, y: ty }, dirIdx: d, speed: spd, drift: iner, currentPushed, windPushed, squatTriggered, reply };
+  }
+
+  function computeAp3Preview(tempQueue) {
+    let st = { pos: { ...sim.pos }, dirIdx: sim.dirIdx, speed: sim.speed, drift: sim.drift };
+    const steps = [];
+    for (let i = 0; i < 3; i++) {
+      const res = stepAp3Beat(st, tempQueue[i], sim.turn + i + 1, false);
+      if (res.hit) {
+        steps.push({ beat: i + 1, hit: true, x: res.hitInfo.x, y: res.hitInfo.y, stayed: false });
+        break;
+      }
+      const stayed = (res.pos.x === st.pos.x && res.pos.y === st.pos.y);
+      steps.push({ beat: i + 1, hit: false, x: res.pos.x, y: res.pos.y, stayed });
+      st = { pos: { ...res.pos }, dirIdx: res.dirIdx, speed: res.speed, drift: res.drift };
+      if (cellType(res.pos.x, res.pos.y) === 'berthZone') break;
+    }
+    return steps;
+  }
+
+  function selectApSlot(idx) {
+    if (autoDemoActive || plotMode || sim.executingBeat !== -1 || sim.finished) return;
+    sim.apCursor = idx;
+    renderHarbor();
+  }
+  function clearApSlot(idx, moveFocus = false) {
+    if (autoDemoActive || plotMode || sim.executingBeat !== -1 || sim.finished) return;
+    sim.apQueue[idx] = null;
+    sim.apCursor = idx;
+    renderHarbor();
+    if (moveFocus) document.querySelector('#apSlot-' + idx + ' .slot-select').focus();
+  }
+  function clearAllApSlots() {
+    if (autoDemoActive || plotMode || sim.executingBeat !== -1 || sim.finished) return;
+    sim.apQueue = [null, null, null];
+    sim.apCursor = 0;
+    renderHarbor();
+  }
+  function skipCurrentApSlot() {
+    if (autoDemoActive || plotMode || sim.executingBeat !== -1 || sim.finished) return;
+    sim.apQueue[sim.apCursor] = null;
+    sim.apCursor = (sim.apCursor + 1) % 3;
+    renderHarbor();
+  }
+
+  function confirmApRound(onRoundDone) {
+    if (mode !== 'ap3' || sim.finished || sim.executingBeat !== -1) return;
+    if (autoDemoActive && !onRoundDone) return;
+    if (plotMode) { showToast('结束绘制后再执行口令。'); return; }
+
+    historyStack.push(JSON.parse(JSON.stringify(sim)));
+    if (historyStack.length > 12) historyStack.shift();
+
+    const queueSnap = [...sim.apQueue];
+    const apUsed = queueSnap.filter(Boolean).length;
+    sim.totalApUsed += apUsed;
+    sim.lastGhostPreview = { start: { ...sim.pos }, steps: computeAp3Preview(queueSnap) };
+    sim.executingBeat = 0;
+    setVoice('helm', '舵工', apUsed ? `收到 ${apUsed} 条口令。` : '本轮保持当前操作。', false);
+    renderHarbor();
+
+    function runBeat(idx) {
+      if (idx >= 3 || sim.finished) {
+        sim.executingBeat = -1;
+        if (!sim.finished) {
+          sim.round++;
+          sim.apQueue = [null, null, null];
+          sim.apCursor = 0;
+          // Contextual real pilotage VTS / Mentor calls at key waypoints!
+          if (!sim.vtsBendDone && sim.pos.x >= 20 && sim.pos.y <= 7) {
+            sim.vtsBendDone = true;
+            setVoice('vts', '港口台', '前方横流向西，有渔船横穿。提前减速。');
+          } else if (!sim.tugCallDone && sim.pos.y <= 4) {
+            sim.tugCallDone = true;
+            setVoice('tug', '拖轮组', '已在 3 号泊位就位。注意北风，慢速进入绿框。');
+          } else if (sim.drift === 'L') {
+            setVoice('', '老引航员', '船头还有向左的余势。', false);
+          } else if (sim.drift === 'R') {
+            setVoice('', '老引航员', '船头还有向右的余势。', false);
+          }
+        }
+        renderHarbor();
+        if (onRoundDone) onRoundDone();
+        return;
+      }
+
+      sim.executingBeat = idx;
+      const cmd = queueSnap[idx];
+      const nextBeatNum = sim.turn + 1;
+      const res = stepAp3Beat({ pos: sim.pos, dirIdx: sim.dirIdx, speed: sim.speed, drift: sim.drift }, cmd, nextBeatNum, true);
+
+      if (res.hit) {
+        if (!res.fishHit) sim.groundCells.push({ x: res.hitInfo.x, y: res.hitInfo.y });
+        sim.pos = { ...sim.lastSafe };
+        sim.dirIdx = sim.lastSafeDir;
+        sim.speed = 1;
+        sim.drift = '';
+        sim.executingBeat = -1;
+        sim.round++;
+        sim.apQueue = [null, null, null];
+        sim.apCursor = 0;
+        if (res.fishHit) {
+          setVoice('danger', '港口台', '已退回安全点。先减速，让渔船通过。');
+        } else if (res.currentHit) {
+          setVoice('danger', '老引航员', '横流把船推向浅滩。已退回安全点，向右侧深水留出空间。');
+        } else {
+          setVoice('danger', '老引航员', '前方无法通航。已退回安全点，沿深水区重试。');
+        }
+        stopAutoDemo();
+        renderHarbor();
+        return;
+      }
+
+      const prevPos = { ...sim.pos };
+      const finalType = cellType(res.pos.x, res.pos.y);
+
+      if (finalType === 'berthZone') {
+        if (res.speed > 1) {
+          sim.pos = { ...sim.lastSafe };
+          sim.dirIdx = sim.lastSafeDir;
+          sim.speed = 1;
+          sim.drift = '';
+          sim.executingBeat = -1;
+          sim.round++;
+          sim.apQueue = [null, null, null];
+          sim.apCursor = 0;
+          setVoice('vts', '老引航员', '入泊速度太快。已退回安全点，减到慢速再进绿框。');
+          stopAutoDemo();
+          renderHarbor();
+          return;
+        }
+        sim.pos = { ...res.pos };
+        sim.dirIdx = res.dirIdx;
+        sim.speed = res.speed;
+        sim.drift = res.drift;
+        sim.trail.push({ ...res.pos });
+        sim.turn = nextBeatNum;
+        const initAngle = (res.pos.x !== prevPos.x) ? 15 : 10;
+        completeChannel(initAngle);
+        return;
+      }
+
+      sim.pos = { ...res.pos };
+      sim.dirIdx = res.dirIdx;
+      sim.speed = res.speed;
+      sim.drift = res.drift;
+      if (res.pos.x !== prevPos.x || res.pos.y !== prevPos.y) sim.trail.push({ ...res.pos });
+      sim.turn = nextBeatNum;
+
+      if (res.squatTriggered) {
+        sim.warnCells.push({ x: res.pos.x, y: res.pos.y });
+        setVoice('vts', '老引航员', '浅水里开太快会让船下沉。已降为慢速。');
+      } else if (res.currentPushed) {
+        sim.lastSafe = { ...res.pos }; sim.lastSafeDir = res.dirIdx;
+        setVoice('vts', '老引航员', '横流把船向左推了一格。');
+      } else if (res.windPushed) {
+        sim.lastSafe = { ...res.pos }; sim.lastSafeDir = res.dirIdx;
+        setVoice('vts', '港口台', '北风把船向南推了一格。试着让船头迎风。');
+      } else if (finalType === 'warn9') {
+        sim.warnCells.push({ x: res.pos.x, y: res.pos.y });
+        setVoice('vts', '老引航员', '进入 9 米浅水区。保持慢速，尽量返回深水。');
+      } else {
+        sim.lastSafe = { ...res.pos }; sim.lastSafeDir = res.dirIdx;
+        setVoice('helm', '舵工', res.reply);
+      }
+
+      renderHarbor();
+      roundTimer = setTimeout(() => runBeat(idx + 1), 760);
+    }
+
+    roundTimer = setTimeout(() => runBeat(0), 340);
+  }
+
+  function completeChannel(angle) {
+    sim.finished = true;
+    sim.executingBeat = -1;
+    completedSteps[3] = true;
+    stopAutoDemo();
+    resetBerth(angle);
+    setVoice('tug', '拖轮组', '已到泊位入口。两艘拖轮随时可以靠泊。');
+    renderHarbor();
+  }
+
+  // Legacy comparison modes (Hybrid & Slot) kept inside Tools popover
+  function getHybridTargets() {
+    const pred = { x: sim.pos.x + sim.vel.dx, y: sim.pos.y + sim.vel.dy };
+    const vx = sim.vel.dx, vy = sim.vel.dy;
+    let axis = 'E';
+    if (vx === 0 && vy === 0) axis = 'E';
+    else if (vx >= Math.abs(vy)) axis = 'E';
+    else if (-vy > Math.abs(vx)) axis = 'N';
+    else if (-vx >= Math.abs(vy)) axis = 'W';
+    else axis = 'S';
+    const map = {
+      E: { ahead:[1,0], slow:[-1,0], port:[0,-1], starboard:[0,1], midships:[0,0] },
+      N: { ahead:[0,-1], slow:[0,1], port:[-1,0], starboard:[1,0], midships:[0,0] },
+      W: { ahead:[-1,0], slow:[1,0], port:[0,1], starboard:[0,-1], midships:[0,0] },
+      S: { ahead:[0,1], slow:[0,-1], port:[1,0], starboard:[-1,0], midships:[0,0] }
+    }[axis];
+    const out = {};
+    Object.keys(map).forEach(k => {
+      let tx = pred.x + map[k][0], ty = pred.y + map[k][1];
+      if (k === 'slow' && tx === sim.pos.x && ty === sim.pos.y) { tx = pred.x; ty = pred.y; }
+      out[k] = { x: tx, y: ty };
+    });
+    return { pred, targets: out };
+  }
+
+  function executeCmd(cmd) {
+    if (autoDemoActive || plotMode || sim.finished) return;
+    previewCommand = null;
+    if (mode === 'ap3') {
+      if (sim.executingBeat !== -1) return;
+      sim.apQueue[sim.apCursor] = cmd;
+      sim.apCursor = (sim.apCursor + 1) % 3;
+      renderHarbor();
+      return;
+    }
+    // Simple step for legacy hybrid/slot modes
+    const from = { ...sim.pos };
+    let target;
+    if (mode === 'hybrid') {
+      target = getHybridTargets().targets[cmd];
+    } else {
+      const exec = sim.queue.shift();
+      sim.queue.push(cmd);
+      let nd = sim.dirIdx, ns = sim.speed, ndr = sim.drift;
+      if (exec === 'port') { nd = (nd + 1) % 8; ndr = 'L'; }
+      else if (exec === 'starboard') { nd = (nd + 7) % 8; ndr = 'R'; }
+      else if (exec === 'midships') { if (ndr === 'L') nd = (nd + 1) % 8; if (ndr === 'R') nd = (nd + 7) % 8; ndr = ''; }
+      else if (exec === 'ahead') ns = Math.min(3, ns + 1);
+      else if (exec === 'slow') ns = Math.max(1, ns - 1);
+      target = { x: from.x + DIRS8[nd].dx * ns, y: from.y + DIRS8[nd].dy * ns, nd, ns, ndr };
+    }
+    const col = stepCheckCollision(from, target);
+    if (col.hit) {
+      sim.pos = { ...sim.lastSafe }; sim.speed = 1; sim.vel = { dx: 1, dy: 0 };
+      setVoice('danger', '老引航员', '撞到浅滩或岸边了，已退回上一个安全点。');
+      renderHarbor(); return;
+    }
+    let lx = target.x, ly = target.y;
+    if (cellType(lx, ly) === 'current' && !stepCheckCollision({x:lx,y:ly},{x:lx-1,y:ly}).hit) lx -= 1;
+    const ndx = lx - from.x, ndy = ly - from.y;
+    sim.pos = { x: lx, y: ly };
+    if (mode === 'hybrid') sim.vel = { dx: Math.max(-3, Math.min(3, ndx)), dy: Math.max(-3, Math.min(3, ndy)) };
+    else { sim.dirIdx = target.nd; sim.speed = target.ns; sim.drift = target.ndr; }
+    sim.trail.push({ x: lx, y: ly });
+    sim.turn++;
+    if (cellType(lx, ly) === 'berthZone') {
+      completeChannel(15);
+      return;
+    }
+    sim.lastSafe = { x: lx, y: ly };
+    setVoice('helm', '舵工', `收到${CMD_SHORT[cmd]}，已开到 ${coordLabel(lx, ly)}。`);
+    renderHarbor();
+  }
+
+  function runAutoDemo() {
+    if (autoDemoActive) {
+      stopAutoDemo();
+      renderHarbor();
+      return;
+    }
+    if (plotMode) togglePlotMode();
+    if (mode === 'ap3') resetChannel();
+    else setMode('ap3');
+    goStep(3, false);
+    autoDemoActive = true;
+    document.getElementById('autoDemoBtn').textContent = '停止演示';
+    const demoRounds = [
+      ['ahead', 'ahead', null],
+      [null, null, null],
+      ['port', 'starboard', null],
+      ['port', 'slow', 'starboard'],
+      [null, null, null],
+      [null, null, null]
+    ];
+    function playRound(rIdx) {
+      if (!autoDemoActive) return;
+      if (rIdx >= demoRounds.length || sim.finished) {
+        stopAutoDemo();
+        renderHarbor();
+        return;
+      }
+      sim.apQueue = [...demoRounds[rIdx]];
+      sim.apCursor = 0;
+      renderHarbor();
+      autoDemoTimer = setTimeout(() => {
+        confirmApRound(() => {
+          if (autoDemoActive) autoDemoTimer = setTimeout(() => playRound(rIdx + 1), 650);
+        });
+      }, 760);
+    }
+    playRound(0);
+  }
+
+  // ==================== CLEAN SVG HARBOR RENDERER ====================
+  function renderHarborSVG(svgId, isDebrief) {
+    const svg = document.getElementById(svgId);
+    if (!svg) return;
+    svg.setAttribute('viewBox', MAP_VIEWBOX);
+    let html = `
+      <defs>
+        <pattern id="shoalHatch_${svgId}" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <line x1="0" y1="0" x2="0" y2="8" stroke="rgba(255,255,255,0.42)" stroke-width="2"/>
+        </pattern>
+      </defs>
+    `;
+
+    // Subtle board border & minimal coordinates only on active play board
+    if (!isDebrief) {
+      for (let c = 0; c < COLS; c++) {
+        html += `<text x="${PAD_X + c * CELL + CELL / 2}" y="21" text-anchor="middle" fill="#C0E8EE" font-size="14" font-weight="700">${COL_NAMES[c]}</text>`;
+      }
+      for (let r = 0; r < ROWS; r++) {
+        html += `<text x="18" y="${PAD_Y + r * CELL + CELL / 2 + 5}" text-anchor="middle" fill="#C0E8EE" font-size="14" font-weight="700">${r + 1}</text>`;
+      }
+    }
+
+    // Cells (Clean, decluttered bathymetry — no repetitive "12" noise!)
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const t = MAP_STR[r][c];
+        const x = PAD_X + c * CELL, y = PAD_Y + r * CELL;
+        let fill = '#0B7D96';
+        if (t === 'land') fill = '#F3D49B';
+        else if (t === 'quay') fill = '#E9CC93';
+        else if (t === 'berth') fill = '#E5BE74';
+        else if (t === 'berthZone') fill = '#0E8D9E';
+        else if (t === 'warn9') fill = '#2AB8C0';
+        else if (t === 'shallow6') fill = '#5FD3D4';
+
+        const clickAttr = (!isDebrief && plotMode) ? ` style="cursor:crosshair" onclick="onBoardCellClick(${c},${r})"` : '';
+        html += `<rect x="${x}" y="${y}" width="${CELL}" height="${CELL}" fill="${fill}" stroke="rgba(255,255,255,0.1)" stroke-width="1"${clickAttr}/>`;
+
+        if (t === 'shallow6') {
+          html += `<rect x="${x}" y="${y}" width="${CELL}" height="${CELL}" fill="url(#shoalHatch_${svgId})" pointer-events="none"/>`;
+        } else if (t === 'warn9') {
+          if (isDeepDraft()) {
+            html += `<rect x="${x}" y="${y}" width="${CELL}" height="${CELL}" fill="url(#shoalHatch_${svgId})" pointer-events="none"/>`;
+            html += `<rect x="${x + 2}" y="${y + 2}" width="${CELL - 4}" height="${CELL - 4}" fill="none" stroke="#D9382E" stroke-width="1.2" stroke-dasharray="4 3" pointer-events="none"/>`;
+          } else {
+            html += `<rect x="${x + 2}" y="${y + 2}" width="${CELL - 4}" height="${CELL - 4}" fill="none" stroke="rgba(255,255,255,0.38)" stroke-dasharray="4 3" pointer-events="none"/>`;
+          }
+        } else if (t === 'current') {
+          html += `<path d="M${x + 33},${y + 17} L${x + 12},${y + 17} M${x + 17},${y + 12} L${x + 11},${y + 17} L${x + 17},${y + 22}" fill="none" stroke="rgba(255,255,255,0.75)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>`;
+          html += `<path d="M${x + 33},${y + 29} L${x + 12},${y + 29} M${x + 17},${y + 24} L${x + 11},${y + 29} L${x + 17},${y + 34}" fill="none" stroke="rgba(255,255,255,0.42)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>`;
+        } else if (t === 'berthZone') {
+          html += `<rect x="${x + 3}" y="${y + 3}" width="${CELL - 6}" height="${CELL - 6}" rx="4" fill="rgba(30,158,104,0.25)" stroke="#38D394" stroke-width="1.5" stroke-dasharray="5 3" pointer-events="none"/>`;
+        } else if (t === 'berth') {
+          html += `<rect x="${x + 3}" y="${y + CELL - 8}" width="${CELL - 6}" height="6" rx="2" fill="#2A3A4A" pointer-events="none"/>`;
+        }
+
+        if (isWindCell(c, r)) {
+          html += `<rect x="${x + 2}" y="${y + 2}" width="${CELL - 4}" height="${CELL - 4}" rx="4" fill="rgba(253,230,138,0.14)" stroke="rgba(253,230,138,0.5)" stroke-width="1" stroke-dasharray="3 3" pointer-events="none"/>`;
+          html += `<path d="M${x + 16},${y + 10} L${x + 16},${y + 31} M${x + 12},${y + 26} L${x + 16},${y + 32} L${x + 20},${y + 26}" fill="none" stroke="rgba(253,230,138,0.82)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>`;
+          html += `<path d="M${x + 29},${y + 12} L${x + 29},${y + 32} M${x + 25},${y + 27} L${x + 29},${y + 33} L${x + 33},${y + 27}" fill="none" stroke="rgba(253,230,138,0.48)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>`;
+        }
+      }
+    }
+
+    // Berth #3 Banner & Quay containers
+    html += `<rect x="${PAD_X + BERTH_COLUMN * CELL + 4}" y="${PAD_Y + 6}" width="${3 * CELL - 8}" height="22" rx="5" fill="#1E9E68" pointer-events="none"/>`;
+    html += `<text x="${cellCenter(BERTH_COLUMN + 1, 0).cx}" y="${PAD_Y + 22}" text-anchor="middle" fill="#fff" font-size="15" font-weight="800" pointer-events="none">3 号泊位</text>`;
+    [[10,0,'#C83E37'],[11,0,'#2A528A'],[17,0,'#EE6A52'],[18,0,'#2A528A']].forEach(([cx,cy,col]) => {
+      html += `<rect x="${PAD_X + cx * CELL + 6}" y="${PAD_Y + cy * CELL + 10}" width="${CELL - 12}" height="14" rx="2" fill="${col}" pointer-events="none"/>`;
+    });
+
+    // Compact Wind Badge on top-left land
+    html += `<rect x="${PAD_X + 8}" y="${PAD_Y + 8}" width="154" height="36" rx="7" fill="rgba(15,39,59,0.84)" stroke="rgba(253,230,138,0.6)" stroke-width="1.2" pointer-events="none"/>`;
+    html += `<path d="M${PAD_X + 24},${PAD_Y + 15} L${PAD_X + 24},${PAD_Y + 35} M${PAD_X + 19},${PAD_Y + 29} L${PAD_X + 24},${PAD_Y + 36} L${PAD_X + 29},${PAD_Y + 29}" fill="none" stroke="#FDE68A" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>`;
+    html += `<text x="${PAD_X + 38}" y="${PAD_Y + 24}" fill="#FDE68A" font-size="11" font-weight="800" pointer-events="none">北风 ↓</text>`;
+
+    // Central Lighthouse Island Landmark
+    const lh = cellCenter(10, 5);
+    html += `<circle cx="${lh.cx}" cy="${lh.cy}" r="13" fill="#FFFFFF" stroke="#C83E37" stroke-width="4" pointer-events="none"/>`;
+    html += `<circle cx="${lh.cx}" cy="${lh.cy}" r="4.5" fill="#E8A317" pointer-events="none"/>`;
+    html += `<text x="${lh.cx}" y="${lh.cy + 28}" text-anchor="middle" fill="#5A3E1B" font-size="14" font-weight="800" pointer-events="none">灯塔岛</text>`;
+    [[11,4],[9,5],[11,6]].forEach(([tx,ty]) => {
+      const tc = cellCenter(tx, ty);
+      html += `<polygon points="${tc.cx},${tc.cy - 9} ${tc.cx + 9},${tc.cy + 4} ${tc.cx - 9},${tc.cy + 4}" fill="#4F9D4A" opacity="0.85" pointer-events="none"/>`;
+    });
+    const shoal = cellCenter(9, 10);
+    html += `<text x="${shoal.cx}" y="${shoal.cy + 5}" text-anchor="middle" fill="#104759" font-size="16" font-weight="800" pointer-events="none">外海浅滩</text>`;
+
+    const stMark = cellCenter(START_POS.x - 1, START_POS.y);
+    html += `<polygon points="${stMark.cx - 10},${stMark.cy + 5} ${stMark.cx - 5},${stMark.cy - 5} ${stMark.cx + 10},${stMark.cy - 5} ${stMark.cx + 13},${stMark.cy + 5}" fill="#D94B3D" stroke="#fff" stroke-width="1" pointer-events="none"/>`;
+    html += `<circle cx="${stMark.cx + 2}" cy="${stMark.cy - 9}" r="4" fill="#F26B1D" stroke="#fff" stroke-width="1" pointer-events="none"/>`;
+
+    // Dynamic Moving Fishing Boat + Clean 1·2·3 Telegraph Dots
+    if (!isDebrief) {
+      const fpNow = getFishPos(sim.turn);
+      const fb = cellCenter(fpNow.x, fpNow.y);
+      html += `<line x1="${PAD_X + (Math.min(...FISH_PATH) + 0.2) * CELL}" y1="${fb.cy}" x2="${PAD_X + (Math.max(...FISH_PATH) + 0.8) * CELL}" y2="${fb.cy}" stroke="rgba(232,163,23,0.38)" stroke-width="2" stroke-dasharray="5 5" pointer-events="none"/>`;
+      if (mode === 'ap3' && !sim.finished && sim.executingBeat === -1) {
+        for (let k = 1; k <= 3; k++) {
+          const nextFish = getFishPos(sim.turn + k);
+          const fck = cellCenter(nextFish.x, nextFish.y);
+          html += `<circle cx="${fck.cx}" cy="${fck.cy + 13}" r="6.5" fill="rgba(15,39,59,0.8)" stroke="#FBBF24" stroke-width="1.2" pointer-events="none"/>`;
+          html += `<text x="${fck.cx}" y="${fck.cy + 16}" text-anchor="middle" fill="#FDE68A" font-size="8" font-weight="800" pointer-events="none">${k}</text>`;
+        }
+      }
+      html += `<polygon points="${fb.cx - 11},${fb.cy} ${fb.cx},${fb.cy - 6} ${fb.cx + 11},${fb.cy} ${fb.cx + 6},${fb.cy + 5} ${fb.cx - 6},${fb.cy + 5}" fill="#E8A317" stroke="#0F273B" stroke-width="1.4" pointer-events="none"/>`;
+    }
+
+    // Planned white dashed route
+    if (showPlanned && plannedRoute.length > 1) {
+      const pts = plannedRoute.map(p => { const c = cellCenter(p[0], p[1]); return `${c.cx},${c.cy}`; }).join(' ');
+      html += `<polyline points="${pts}" fill="none" stroke="rgba(255,255,255,0.68)" stroke-width="2.3" stroke-dasharray="7 5" pointer-events="none"/>`;
+    }
+
+    // Translucent Track Trail
+    if (sim.trail.length > 1) {
+      const pts = sim.trail.map(p => cellCenter(p.x, p.y));
+      let d = `M${pts[0].cx},${pts[0].cy}`;
+      if (pts.length === 2) d += ` L${pts[1].cx},${pts[1].cy}`;
+      else {
+        for (let i = 1; i < pts.length - 1; i++) {
+          d += ` Q${pts[i].cx},${pts[i].cy} ${(pts[i].cx + pts[i + 1].cx) / 2},${(pts[i].cy + pts[i + 1].cy) / 2}`;
+        }
+        d += ` L${pts[pts.length - 1].cx},${pts[pts.length - 1].cy}`;
+      }
+      html += `<path d="${d}" fill="none" stroke="rgba(165,247,250,0.48)" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>`;
+      html += `<path d="${d}" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>`;
+    }
+
+    // Warning & Grounding Markers
+    sim.warnCells.forEach(p => {
+      const c = cellCenter(p.x, p.y);
+      html += `<polygon points="${c.cx},${c.cy - 8} ${c.cx + 8},${c.cy} ${c.cx},${c.cy + 8} ${c.cx - 8},${c.cy}" fill="rgba(232,163,23,0.9)" stroke="#fff" stroke-width="1.4" pointer-events="none"/>`;
+    });
+    sim.groundCells.forEach(p => {
+      const c = cellCenter(p.x, p.y);
+      html += `<circle cx="${c.cx}" cy="${c.cy}" r="10" fill="rgba(217,56,46,0.35)" stroke="#D9382E" stroke-width="2" pointer-events="none"/>`;
+    });
+
+    // Ghost Calm-Water Preview & Live 3-Beat Preview (only on active play board)
+    if (!isDebrief) {
+      if (mode === 'ap3' && showGhost && sim.lastGhostPreview && sim.lastGhostPreview.steps.length > 0) {
+        let gPrev = cellCenter(sim.lastGhostPreview.start.x, sim.lastGhostPreview.start.y);
+        sim.lastGhostPreview.steps.forEach(st => {
+          if (st.hit) return;
+          const gCur = cellCenter(st.x, st.y);
+          html += `<line x1="${gPrev.cx}" y1="${gPrev.cy}" x2="${gCur.cx}" y2="${gCur.cy}" stroke="rgba(253,224,71,0.45)" stroke-width="2" stroke-dasharray="3 4" pointer-events="none"/>`;
+          gPrev = gCur;
+        });
+      }
+
+      if (!sim.finished && !plotMode && mode === 'ap3' && sim.executingBeat === -1) {
+        const previewQ = [...sim.apQueue];
+        if (previewCommand) previewQ[sim.apCursor] = previewCommand;
+        const steps = computeAp3Preview(previewQ);
+        let prevPt = cellCenter(sim.pos.x, sim.pos.y);
+        steps.forEach(st => {
+          const curPt = cellCenter(st.x, st.y);
+          const strokeCol = st.hit ? '#D9382E' : (previewCommand ? '#7CE3E8' : '#FBBF24');
+          const badgeY = st.stayed ? curPt.cy - 18 : curPt.cy;
+          if (!st.stayed) html += `<line x1="${prevPt.cx}" y1="${prevPt.cy}" x2="${curPt.cx}" y2="${curPt.cy}" stroke="${strokeCol}" stroke-width="2.8" stroke-dasharray="6 4" pointer-events="none"/>`;
+          html += `<circle cx="${curPt.cx}" cy="${badgeY}" r="10" fill="${st.hit ? '#D9382E' : (previewCommand ? '#7CE3E8' : '#FBBF24')}" stroke="#0F273B" stroke-width="1.6" pointer-events="none"/>`;
+          html += `<text x="${curPt.cx}" y="${badgeY + 3.5}" text-anchor="middle" fill="${st.hit ? '#fff' : '#0F273B'}" font-size="10.5" font-weight="800" pointer-events="none">${st.hit ? '✕' : st.beat}</text>`;
+          prevPt = curPt;
+        });
+      } else if (!sim.finished && !plotMode && mode === 'hybrid') {
+        const { pred, targets } = getHybridTargets();
+        const shortTag = { port:'左', midships:'正', starboard:'右', ahead:'进', slow:'减' };
+        Object.keys(targets).forEach(k => {
+          const t = targets[k];
+          if (t.x < 0 || t.x >= COLS || t.y < 0 || t.y >= ROWS) return;
+          const tc = cellCenter(t.x, t.y);
+          html += `<g style="cursor:pointer" onclick="executeCmd('${k}')"><circle cx="${tc.cx}" cy="${tc.cy}" r="11" fill="rgba(15,39,59,0.78)" stroke="#7CE3E8" stroke-width="1.5"/><text x="${tc.cx}" y="${tc.cy + 3.5}" text-anchor="middle" fill="#fff" font-size="10" font-weight="800">${shortTag[k]}</text></g>`;
+        });
+      }
+    }
+
+    // Ship A
+    const sc = cellCenter(sim.pos.x, sim.pos.y);
+    const shipDeg = mode === 'hybrid' ? Math.atan2(sim.vel.dy, sim.vel.dx) * 180 / Math.PI : DIRS8[sim.dirIdx].deg;
+    html += `
+      <g transform="translate(${sc.cx},${sc.cy}) rotate(${shipDeg})" pointer-events="none">
+        <polygon points="20,0 11,-9 -18,-9 -20,-4 -20,4 -18,9 11,9" fill="#C83E37" stroke="#FFFFFF" stroke-width="1.4"/>
+        <rect x="-9" y="-6" width="7.5" height="5" fill="#EE6A52"/><rect x="0" y="-6" width="7.5" height="5" fill="#2A528A"/>
+        <rect x="-9" y="1" width="7.5" height="5" fill="#2A528A"/><rect x="0" y="1" width="7.5" height="5" fill="#EE6A52"/>
+        <rect x="-16.5" y="-6" width="5.5" height="12" fill="#F5EFE4"/>
+      </g>
+    `;
+    if (!isDebrief && plotMode) {
+      const point = cellCenter(...plotCursor);
+      html += `<rect x="${point.cx - CELL / 2 + 2}" y="${point.cy - CELL / 2 + 2}" width="${CELL - 4}" height="${CELL - 4}" stroke="#FDE68A" stroke-width="3" fill="none" pointer-events="none"/>`;
+    }
+    svg.innerHTML = html;
+  }
+
+  function renderHarbor() {
+    renderHarborSVG('harborSvg', false);
+    const chart = document.getElementById('chartScroll');
+    const shipCell = coordLabel(sim.pos.x, sim.pos.y);
+    if (chart.classList.contains('zoomed') && !plotMode && chart.dataset.shipCell !== shipCell && currentStep === 3) {
+      revealChartCell(sim.pos.x, sim.pos.y);
+    }
+    chart.dataset.shipCell = shipCell;
+    const isAp3 = mode === 'ap3';
+    const spd = mode === 'hybrid' ? Math.max(Math.abs(sim.vel.dx), Math.abs(sim.vel.dy)) : sim.speed;
+    document.getElementById('kpiSpeed').textContent = spd === 0 ? '停船' : (spd === 1 ? '慢速（1 格）' : '快速（2 格）');
+    const inerTxt = sim.drift === 'L' ? ' · 往左偏' : sim.drift === 'R' ? ' · 往右偏' : ' · 直行';
+    document.getElementById('kpiHeading').textContent = (mode === 'hybrid' ? '自由航向' : DIRS8[sim.dirIdx].name + inerTxt);
+    document.getElementById('coordDisplay').textContent = depthFriendly(cellType(sim.pos.x, sim.pos.y));
+    document.getElementById('draftVal').textContent = draftText();
+    document.getElementById('shoalLegend').textContent = isDeepDraft() ? '9 米 · 禁入' : '浅水 9 米';
+    document.getElementById('kpiTurn').textContent = isAp3 ? `第 ${sim.round} 轮` : `第 ${sim.turn} 步`;
+
+    document.getElementById('apQueueBar').style.display = isAp3 ? 'flex' : 'none';
+    document.getElementById('legacyBar').style.display = isAp3 ? 'none' : 'flex';
+    document.getElementById('undoRoundBtn').disabled = !isAp3 || autoDemoActive || plotMode || sim.executingBeat !== -1 || historyStack.length === 0;
+    document.getElementById('plotBtn').disabled = autoDemoActive || sim.executingBeat !== -1;
+    document.getElementById('enterBerthBtn').hidden = !sim.finished;
+    document.getElementById('returnApBtn').hidden = sim.finished;
+    const running = sim.executingBeat !== -1;
+    const busy = autoDemoActive || running || sim.finished || plotMode;
+
+    if (isAp3) {
+      for (let i = 0; i < 3; i++) {
+        const slotEl = document.getElementById('apSlot-' + i);
+        const cmd = sim.apQueue[i];
+        const selected = !running && !sim.finished && sim.apCursor === i;
+        document.getElementById('apVal-' + i).textContent = cmd ? CMD_SHORT[cmd] : '保持';
+        slotEl.className = 'b-slot'
+          + (cmd ? ' filled' : '')
+          + (sim.executingBeat === i ? ' executing' : (selected ? ' selected' : ''));
+        const select = slotEl.querySelector('.slot-select');
+        select.setAttribute('aria-pressed', selected);
+        select.disabled = busy;
+        slotEl.querySelector('.slot-x').disabled = busy || !cmd;
+      }
+      const confirm = document.getElementById('apConfirmBtn');
+      confirm.setAttribute('aria-disabled', busy && !sim.finished);
+      confirm.textContent = sim.finished ? '开始靠泊 →' : running ? '执行中…' : '执行本轮 →';
+      document.getElementById('apClearAllBtn').disabled = busy;
+      document.getElementById('apSkipBeatBtn').disabled = busy;
+    } else {
+      document.getElementById('legacyInfo').textContent = mode === 'hybrid' ? '落点微调' : `下步待执行 · ${CMD_SHORT[sim.queue[0]]}`;
+    }
+    document.querySelectorAll('.cmd-btn').forEach(button => button.disabled = busy);
+    updateFlowPills();
+  }
+
+  // ==================== STEP 4: TUG BERTHING ====================
+  let berth = { dist: 4, angle: 15, speed: 1, turns: 0, bumps: 0, done: false, lastAct: '' };
+  function resetBerth(angle = berth.startAngle ?? 15) {
+    berth = { dist: 4, angle, startAngle: angle, speed: 1, turns: 0, bumps: 0, done: false, lastAct: '' };
+    completedSteps[4] = false;
+    completedSteps[5] = false;
+    document.getElementById('berthDoneBar').style.display = 'none';
+    document.getElementById('berthSpeaker').textContent = '拖轮组';
+    document.getElementById('berthMsg').textContent = '把偏角调进 ±5°，以慢速靠岸。';
+    updateFlowPills();
+    renderBerth();
+  }
+
+  function berthAction(act) {
+    if (berth.done) return;
+    const replies = {
+      bow: '船头拖轮正在顶推。',
+      stern: '船尾拖轮正在顶推。',
+      push: '两艘拖轮同时顶推。',
+      brake: '两艘拖轮正在减速。'
+    };
+    berth.lastAct = act;
+    berth.turns++;
+    if (act === 'bow') berth.angle = Math.max(-15, berth.angle - 5);
+    else if (act === 'stern') berth.angle = Math.min(15, berth.angle + 5);
+    else if (act === 'push') berth.speed = Math.min(3, berth.speed + 1);
+    else if (act === 'brake') berth.speed = Math.max(0, berth.speed - 1);
+
+    berth.dist = Math.max(0, berth.dist - berth.speed);
+    if (berth.dist === 0) {
+      if (Math.abs(berth.angle) <= 5 && berth.speed <= 1) {
+        berth.done = true;
+        berth.speed = 0;
+        completedSteps[4] = true;
+        updateFlowPills();
+        document.getElementById('berthSpeaker').textContent = '老引航员';
+        document.getElementById('berthMsg').textContent = '已停稳在 3 号泊位。';
+        document.getElementById('berthDoneBar').style.display = 'block';
+        document.getElementById('enterDebriefBtn').focus();
+      } else {
+        const why = berth.speed > 1 ? '靠泊速度过快。' : '靠泊偏角过大。';
+        berth.bumps++;
+        berth.dist = 2; berth.speed = 1; berth.angle = berth.angle > 0 ? 5 : -5;
+        document.getElementById('berthSpeaker').textContent = '老引航员';
+        document.getElementById('berthMsg').textContent = `${why} 已退回离岸两步，调平并减速后重试。`;
+      }
+    } else {
+      document.getElementById('berthSpeaker').textContent = '拖轮组';
+      document.getElementById('berthMsg').textContent = replies[act];
+    }
+    renderBerth();
+  }
+
+  function renderBerth() {
+    const svg = document.getElementById('berthSvg');
+    const shipY = 92 + berth.dist * 35;
+    const angleSafe = Math.abs(berth.angle) <= 5;
+    svg.innerHTML = `
+      <rect x="0" y="0" width="600" height="58" fill="#F3D49B"/>
+      <rect x="140" y="50" width="320" height="10" rx="3" fill="#2A3A4A"/>
+      <rect x="40" y="12" width="52" height="24" fill="#C83E37"/><rect x="102" y="12" width="52" height="24" fill="#2A528A"/>
+      <rect x="448" y="12" width="52" height="24" fill="#EE6A52"/><rect x="510" y="12" width="52" height="24" fill="#2A528A"/>
+      <text x="300" y="34" text-anchor="middle" fill="#0F273B" font-size="14" font-weight="800">3 号泊位</text>
+      <path d="M210,72 Q300,114 390,72" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="10" stroke-linecap="round"/>
+      <path d="M268,91 Q300,101 332,91" fill="none" stroke="#1E9E68" stroke-width="10" stroke-linecap="round"/>
+      <circle cx="${300 + berth.angle * 5.2}" cy="${95 - Math.abs(berth.angle) * 1.1}" r="6.5" fill="${angleSafe ? '#4ADE80' : '#E8A317'}" stroke="#0F273B" stroke-width="2"/>
+      <text x="300" y="113" text-anchor="middle" fill="#A6F4CE" font-size="12" font-weight="700">±5°</text>
+      <g transform="translate(30,78)">
+        <text x="0" y="-8" fill="#BCE8F0" font-size="11" font-weight="700">离岸距离</text>
+        ${[0,1,2,3,4].map(d => `<rect x="0" y="${d * 36}" width="16" height="22" rx="4" fill="${berth.dist === d ? '#1E9E68' : 'rgba(255,255,255,0.16)'}" stroke="#fff" stroke-width="${berth.dist === d ? 2 : 0.8}"/><text x="23" y="${d * 36 + 15}" fill="#E6F4F8" font-size="11">${d === 0 ? '贴岸' : d + ' 步'}</text>`).join('')}
+      </g>
+      <g transform="translate(514,82)">
+        <text x="0" y="-8" fill="#BCE8F0" font-size="11" font-weight="700">靠近速度</text>
+        ${[3,2,1,0].map((s, idx) => {
+          const col = s === 3 ? '#D9382E' : s === 2 ? '#E8A317' : s === 1 ? '#2AB8C0' : '#1E9E68';
+          return `<rect x="0" y="${idx * 42}" width="16" height="24" rx="4" fill="${berth.speed === s ? col : 'rgba(255,255,255,0.14)'}" stroke="#fff" stroke-width="${berth.speed === s ? 2 : 0.8}"/><text x="23" y="${idx * 42 + 16}" fill="#E6F4F8" font-size="11">${s === 3 ? '太快' : s === 2 ? '偏快' : s === 1 ? '慢速' : '停稳'}</text>`;
+        }).join('')}
+      </g>
+      <g transform="translate(300,${shipY}) rotate(${berth.angle})">
+        <polygon points="-118,0 -94,-22 110,-22 118,-11 118,11 110,22 -94,22" fill="#C83E37" stroke="${angleSafe ? '#4ADE80' : '#E8A317'}" stroke-width="2.5"/>
+        <rect x="-74" y="-15" width="32" height="12" fill="#EE6A52"/><rect x="-36" y="-15" width="32" height="12" fill="#2A528A"/>
+        <rect x="2" y="-15" width="32" height="12" fill="#EE6A52"/><rect x="40" y="-15" width="32" height="12" fill="#2A528A"/>
+        <rect x="-74" y="3" width="32" height="12" fill="#2A528A"/><rect x="-36" y="3" width="32" height="12" fill="#EE6A52"/>
+        <rect x="2" y="3" width="32" height="12" fill="#2A528A"/><rect x="40" y="3" width="32" height="12" fill="#EE6A52"/>
+        <rect x="82" y="-16" width="24" height="32" rx="2" fill="#F5EFE4"/>
+        <g transform="translate(-58,44)">
+          <polygon points="0,-19 13,-8 13,17 -13,17 -13,-8" fill="#2374D8" stroke="${berth.lastAct === 'bow' || berth.lastAct === 'push' ? '#7CE3E8' : '#fff'}" stroke-width="2"/>
+          <rect x="-6.5" y="-2" width="13" height="10" rx="2" fill="#F5EFE4"/>
+        </g>
+        <g transform="translate(54,44)">
+          <polygon points="0,-19 13,-8 13,17 -13,17 -13,-8" fill="#2374D8" stroke="${berth.lastAct === 'stern' || berth.lastAct === 'push' ? '#7CE3E8' : '#fff'}" stroke-width="2"/>
+          <rect x="-6.5" y="-2" width="13" height="10" rx="2" fill="#F5EFE4"/>
+        </g>
+      </g>
+    `;
+    document.getElementById('bDist').textContent = berth.dist === 0 ? '已贴岸' : berth.dist + ' 步';
+    document.getElementById('bAngle').textContent = (berth.angle >= 0 ? '+' : '') + berth.angle + '°';
+    document.getElementById('bAngle').style.color = angleSafe ? 'var(--safe)' : 'var(--brick)';
+    document.getElementById('bSpeed').textContent = berth.speed === 0 ? '停稳' : (berth.speed === 1 ? '慢' : berth.speed === 2 ? '偏快' : '太快');
+    document.querySelectorAll('.tug-btn').forEach(button => button.disabled = berth.done);
+  }
+
+  // ==================== STEP 5: DEBRIEF CERTIFICATE ====================
+  function renderDebrief() {
+    renderHarborSVG('debriefSvg', true);
+    const done = sim.finished && berth.done;
+    const played = sim.turn > 0 || sim.warnCells.length > 0 || sim.groundCells.length > 0;
+    document.getElementById('certVoice').textContent = played
+      ? '虚线是计划，实线是实际航迹。'
+      : '完成一段航道操作后，这里会显示实际航迹。';
+    document.getElementById('certTitle').textContent = done ? '引航记录 · 已完成' : '引航记录 · 进行中';
+    document.getElementById('certDraftBerth').textContent = `${draftText()} · 3 号泊位`;
+    document.getElementById('certChannel').textContent = !played ? '尚未出发' : mode === 'ap3' ? `第 ${sim.round} 轮 · 已航行 ${sim.turn} 步` : `已航行 ${sim.turn} 步`;
+    const count = mode === 'ap3' ? sim.totalApUsed : sim.turn;
+    const concise = sim.finished && mode === 'ap3' && count > 0 && count <= 12;
+    document.getElementById('certCommands').textContent = concise ? `${count} 条 · 用令精简` : `${count} 条`;
+    document.getElementById('certRisk').textContent = mode === 'ap3' ? `${sim.warnCells.length} 次 / ${sim.groundCells.length} 次` : '—';
+    document.getElementById('certAngle').textContent = berth.done ? `${berth.angle >= 0 ? '+' : ''}${berth.angle}°` : '尚未靠泊';
+    const note = document.getElementById('certComment');
+    note.hidden = !done;
+    if (sim.warnCells.length || sim.groundCells.length) {
+      note.textContent = '回看浅水和搁浅标记，下次提前调整航向。';
+    } else if (berth.bumps) {
+      note.textContent = '靠泊前先调平船身，留出减速的距离。';
+    } else {
+      note.textContent = '已停稳在 3 号泊位。';
+      note.hidden = true;
+    }
+  }
+
+  // ==================== TOOLS & HELPERS ====================
+  function setDisclosure(button, open) {
+    button.setAttribute('aria-expanded', open);
+    document.getElementById(button.getAttribute('aria-controls')).classList.toggle('open', open);
+  }
+  function toggleDisclosure(button) {
+    setDisclosure(button, button.getAttribute('aria-expanded') !== 'true');
+  }
+  const toolsBtn = document.getElementById('toolsBtn');
+  document.addEventListener('click', event => {
+    if (event.target.closest('#toolsBtn, #toolsPopover')) return;
+    setDisclosure(toolsBtn, false);
+  });
+  document.getElementById('toolsPopover').addEventListener('focusout', event => {
+    if (!event.relatedTarget?.closest('#toolsBtn, #toolsPopover')) setDisclosure(toolsBtn, false);
+  });
+  const helpByStep = {
+    1: '吃水是船体浸入水中的深度。它决定了这艘船能走多浅的航道。',
+    2: '等移动圆点完全进入绿框，再按「登轮」。也可跳过这段，直接看船长交接。',
+    4: '用首尾拖轮把偏角调进 ±5°。每次发令都会按当前速度靠近，贴岸时速度须为 1 档或以下。',
+    5: '白虚线是计划路线，白实线是实际航迹。浅水和搁浅位置会标在图上。'
+  };
+  function updateHelp() {
+    const channelHelp = {
+      ap3: '每轮排三步口令，留空就保持当前操作。黄虚线预估静水落点，横流和北风会让实际航迹偏移。快捷键 1–5 选口令、0 保持，未聚焦按钮时可用回车执行。',
+      hybrid: '预览下一步落点，再选择口令或海图上的落点。',
+      slot: '每回合先执行上一条口令，你现在选择的口令会留到下一步。'
+    };
+    document.getElementById('helpStrip').textContent = currentStep === 3 ? channelHelp[mode] : helpByStep[currentStep];
+  }
+  function setScenario(sc) {
+    if (sc === scenario) return;
+    scenario = sc;
+    for (const id of ['T01', 'T02']) {
+      const button = document.getElementById('sc-' + id);
+      button.classList.toggle('btn-navy', id === sc);
+      button.setAttribute('aria-pressed', id === sc);
+    }
+    resetDocumentCheck();
+    resetBoarding();
+    if (plotMode) togglePlotMode(false);
+    plannedRoute = DEFAULT_PLANNED.map(p => [...p]);
+    resetChannel();
+    showToast(`已切换至吃水 ${draftText()} 的任务。`);
+  }
+  function setMode(m) {
+    if (m === mode) return;
+    mode = m;
+    for (const id of ['ap3', 'hybrid', 'slot']) {
+      const button = document.getElementById('pill-' + id);
+      button.classList.toggle('btn-navy', id === m);
+      button.setAttribute('aria-pressed', id === m);
+    }
+    resetChannel();
+    updateHelp();
+  }
+  function setPlannedLine(visible) {
+    showPlanned = visible;
+    const button = document.getElementById('planToggleBtn');
+    button.textContent = `计划线 · ${visible ? '开' : '关'}`;
+    button.setAttribute('aria-pressed', visible);
+  }
+  function togglePlannedLine() {
+    setPlannedLine(!showPlanned);
+    renderHarbor();
+  }
+  function toggleGhostLine() {
+    showGhost = !showGhost;
+    const button = document.getElementById('ghostToggleBtn');
+    button.textContent = `偏航对照 · ${showGhost ? '开' : '关'}`;
+    button.setAttribute('aria-pressed', showGhost);
+    renderHarbor();
+  }
+  function revealChartCell(col, row) {
+    const chart = document.getElementById('chartScroll');
+    const svg = document.getElementById('harborSvg');
+    const center = cellCenter(col, row);
+    const x = center.cx * svg.clientWidth / svg.viewBox.baseVal.width;
+    const y = center.cy * svg.clientHeight / svg.viewBox.baseVal.height;
+    if (x < chart.scrollLeft + 24 || x > chart.scrollLeft + chart.clientWidth - 24) chart.scrollLeft = x - chart.clientWidth / 2;
+    if (y < chart.scrollTop + 24 || y > chart.scrollTop + chart.clientHeight - 24) chart.scrollTop = y - chart.clientHeight / 2;
+  }
+  function toggleChartZoom() {
+    const chart = document.getElementById('chartScroll');
+    const button = document.getElementById('chartZoomBtn');
+    const zoomed = chart.classList.toggle('zoomed');
+    button.setAttribute('aria-pressed', zoomed);
+    button.textContent = zoomed ? '查看全图' : '放大海图';
+    if (zoomed) chart.setAttribute('tabindex', '0');
+    else chart.removeAttribute('tabindex');
+    if (plotMode) revealChartCell(...plotCursor);
+    else if (zoomed) revealChartCell(sim.pos.x, sim.pos.y);
+  }
+  let routeBeforePlot = null;
+  let plotCursor = DEFAULT_PLANNED[0];
+  function togglePlotMode(moveFocus = true, cancel = false) {
+    plotMode = !plotMode;
+    const btn = document.getElementById('plotBtn');
+    const svg = document.getElementById('harborSvg');
+    btn.classList.toggle('btn-primary', plotMode);
+    btn.setAttribute('aria-pressed', plotMode);
+    document.getElementById('plotTools').hidden = !plotMode;
+    document.getElementById('chartScroll').classList.toggle('plotting', plotMode);
+    if (plotMode) {
+      routeBeforePlot = plannedRoute;
+      plotCursor = DEFAULT_PLANNED[0];
+      plannedRoute = [plotCursor];
+      setPlannedLine(true);
+      setDisclosure(toolsBtn, false);
+      svg.setAttribute('tabindex', '0');
+      svg.setAttribute('aria-label', '绘制航线，方向键选格，回车添加途经点');
+    } else {
+      if (cancel || plannedRoute.length < 2) plannedRoute = routeBeforePlot;
+      svg.removeAttribute('tabindex');
+      svg.setAttribute('aria-label', '港区航道海图');
+    }
+    btn.textContent = plotMode ? '结束绘制' : '绘制航线';
+    renderHarbor();
+    if (moveFocus) (plotMode ? svg : toolsBtn).focus();
+    if (plotMode) revealChartCell(...plotCursor);
+    else if (document.getElementById('chartScroll').classList.contains('zoomed')) revealChartCell(sim.pos.x, sim.pos.y);
+  }
+  function onBoardCellClick(x, y) {
+    if (!plotMode) return;
+    const t = cellType(x, y);
+    if (t === 'land' || t === 'quay' || t === 'berth' || t === 'shallow6' || (isDeepDraft() && t === 'warn9')) {
+      showToast('这一格无法通航，请选其他水域。');
+      return;
+    }
+    plotCursor = [x, y];
+    if (plannedRoute.at(-1).some((coord, i) => coord !== plotCursor[i])) plannedRoute.push(plotCursor);
+    if (t === 'berthZone') {
+      togglePlotMode();
+      showToast('已保存计划航线。');
+      return;
+    }
+    showToast(`途经点 ${coordLabel(x, y)}`);
+    renderHarbor();
+  }
+  document.getElementById('harborSvg').addEventListener('keydown', event => {
+    if (!plotMode) return;
+    const direction = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
+    if (direction) {
+      event.preventDefault();
+      plotCursor = plotCursor.map((coord, axis) => Math.max(0, Math.min((axis ? ROWS : COLS) - 1, coord + direction[axis])));
+      renderHarbor();
+      revealChartCell(...plotCursor);
+    } else if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      onBoardCellClick(...plotCursor);
+    }
+  });
+  function undoLastRound() {
+    if (mode !== 'ap3' || autoDemoActive || plotMode || sim.executingBeat !== -1 || historyStack.length === 0) return;
+    if (sim.finished) resetBerth(15);
+    sim = historyStack.pop();
+    completedSteps[3] = false;
+    renderLogDrawer();
+    setVoice('', '老引航员', '已撤回上一轮。', false);
+    renderHarbor();
+    if (document.getElementById('undoRoundBtn').disabled) toolsBtn.focus();
+  }
+  document.querySelectorAll('.cmd-btn').forEach(button => {
+    const cmd = button.dataset.command;
+    const preview = () => { previewCommand = cmd; renderHarbor(); };
+    const clear = () => {
+      const focused = document.activeElement;
+      const next = focused?.matches('.cmd-btn:focus-visible') ? focused.dataset.command : null;
+      if (next !== previewCommand) {
+        previewCommand = next;
+        renderHarbor();
+      }
+    };
+    button.addEventListener('pointerenter', preview);
+    button.addEventListener('pointerleave', clear);
+    button.addEventListener('focus', preview);
+    button.addEventListener('blur', () => {
+      if (previewCommand !== cmd) return;
+      previewCommand = null;
+      renderHarbor();
+    });
+    button.addEventListener('click', () => executeCmd(cmd));
+  });
+
+  function resetChannel() {
+    if (plotMode) togglePlotMode(false, true);
+    initSimState();
+    resetBerth(15);
+    renderHarbor();
+  }
+  function resetCurrentFlow() {
+    if (currentStep === 1) resetDocumentCheck();
+    else if (currentStep === 2) resetBoarding();
+    else if (currentStep === 3) resetChannel();
+    else if (currentStep === 4) resetBerth();
+  }
+  function restartWholeMission() {
+    resetDocumentCheck();
+    resetBoarding();
+    resetChannel();
+    goStep(1);
+  }
+
+  // Keyboard shortcuts
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+      if (toolsBtn.getAttribute('aria-expanded') === 'true') {
+        setDisclosure(toolsBtn, false);
+        toolsBtn.focus();
+      } else if (currentStep === 3 && plotMode && document.getElementById('tab-sim').classList.contains('active')) {
+        togglePlotMode(true, true);
+      }
+      return;
+    }
+    const simTab = document.getElementById('tab-sim');
+    if (!simTab.classList.contains('active') || currentStep !== 3 || mode !== 'ap3' || plotMode || autoDemoActive) return;
+    if (e.defaultPrevented || e.repeat || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target.closest('input, textarea, select, [contenteditable], #toolsPopover, [role="tab"]')) return;
+    const keyMap = { '1':'port', '2':'midships', '3':'starboard', '4':'ahead', '5':'slow' };
+    if (keyMap[e.key]) { e.preventDefault(); executeCmd(keyMap[e.key]); }
+    else if (e.key === '0') { e.preventDefault(); skipCurrentApSlot(); }
+    else if (e.key === 'Backspace') { e.preventDefault(); clearApSlot(sim.apCursor); }
+    else if (e.key === 'Enter' && !e.target.closest('button, summary, a')) {
+      e.preventDefault();
+      confirmApRound();
+    }
+  });
+
+  // Tab 2 Visual Specs
+  const SWATCHES = [
+    { name:'深港青蓝 · 深水 12m', hex:'#0B7D96', cmyk:'C88 M22 Y18 K12' },
+    { name:'浅肩青绿 · 浅水 9m', hex:'#2AB8C0', cmyk:'C70 M4 Y26 K0' },
+    { name:'浅滩冰青 · 搁浅 6m', hex:'#5FD3D4', cmyk:'C52 M0 Y18 K0' },
+    { name:'码头暖沙 · 陆岸泊位', hex:'#F3D49B', cmyk:'C4 M16 Y42 K0' },
+    { name:'集装箱砖红 · 船缘与 H 旗', hex:'#C83E37', cmyk:'C12 M84 Y80 K4' },
+    { name:'货箱暖橙 · 甲板货箱', hex:'#EE6A52', cmyk:'C2 M68 Y68 K0' },
+    { name:'船舷深海蓝 · 侧视船身', hex:'#2A528A', cmyk:'C90 M68 Y12 K6' },
+    { name:'港口拖轮蓝 · 双拖轮', hex:'#2374D8', cmyk:'C84 M48 Y0 K0' },
+    { name:'救生安全橙 · 引航员焦点', hex:'#F26B1D', cmyk:'C0 M68 Y96 K0' },
+    { name:'象牙米白 · H 旗白与卡底', hex:'#F5EFE4', cmyk:'C2 M4 Y10 K0' },
+    { name:'航道安全绿 · 偏角绿弧', hex:'#1E9E68', cmyk:'C78 M8 Y68 K0' },
+    { name:'预警琥珀黄 · 渔船与预估', hex:'#E8A317', cmyk:'C6 M36 Y96 K0' }
+  ];
+  const ICONS = [
+    { id:'S-01', name:'H 旗 · 我船上有引航员', svg:`<rect x="6" y="10" width="18" height="28" fill="#F5EFE4" stroke="#0F273B" stroke-width="2"/><rect x="24" y="10" width="18" height="28" fill="#C83E37" stroke="#0F273B" stroke-width="2"/>` },
+    { id:'S-02', name:'左/正/右舵', sub:'转向口令', svg:`<path d="M24,38 V16 M24,16 L13,22 M13,22 L17,13 M13,22 L22,25" fill="none" stroke="#0F273B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>` },
+    { id:'S-03', name:'进车/减车', sub:'速度调节', svg:`<path d="M14,32 L24,20 L34,32 M14,22 L24,10 L34,22" fill="none" stroke="#0B7D96" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>` },
+    { id:'S-04', name:'惯性预估', sub:'静水虚线', svg:`<rect x="11" y="11" width="26" height="26" rx="5" fill="none" stroke="#E8A317" stroke-width="2.5" stroke-dasharray="5 3"/><polygon points="24,17 30,29 18,29" fill="#0F273B"/>` },
+    { id:'S-05', name:'回正余势', sub:'惯性延续', svg:`<path d="M14,36 Q14,16 34,14" fill="none" stroke="#C83E37" stroke-width="3" stroke-dasharray="4 3"/><polygon points="36,14 27,9 28,19" fill="#C83E37"/>` },
+    { id:'S-06', name:'水下横流', sub:'向西推偏', svg:`<path d="M38,16 H12 L17,11 M38,26 H12 L17,21 M38,36 H12 L17,31" fill="none" stroke="#0B7D96" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>` },
+    { id:'S-07', name:'吃水深度', sub:'8.0 米核对', svg:`<path d="M8,16 H40 M24,16 V36 M19,31 L24,36 L29,31" fill="none" stroke="#2A528A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>` },
+    { id:'S-08', name:'浅滩警告', sub:'太浅搁浅', svg:`<polygon points="24,8 41,38 7,38" fill="#FDF3DB" stroke="#D9382E" stroke-width="2.6"/><line x1="24" y1="19" x2="24" y2="28" stroke="#D9382E" stroke-width="3"/><circle cx="24" cy="33" r="1.8" fill="#D9382E"/>` },
+    { id:'S-09', name:'红绿航标', sub:'航道边界', svg:`<rect x="10" y="16" width="11" height="20" rx="1.5" fill="#D9382E"/><polygon points="34,14 41,36 27,36" fill="#1E9E68"/>` },
+    { id:'S-10', name:'动态渔船', sub:'减速避让', svg:`<polygon points="10,28 24,20 38,28 32,34 16,34" fill="#E8A317"/><line x1="6" y1="38" x2="42" y2="38" stroke="#0B7D96" stroke-width="2" stroke-dasharray="4 3"/>` },
+    { id:'S-11', name:'拖轮顶推', sub:'首尾调平', svg:`<polygon points="24,10 34,22 34,38 14,38 14,22" fill="#2374D8"/><rect x="19" y="23" width="10" height="8" fill="#F5EFE4"/>` },
+    { id:'S-12', name:'安全绿弧', sub:'偏角 ≤ ±5°', svg:`<path d="M8,28 Q24,42 40,28" fill="none" stroke="#CBD5E1" stroke-width="5" stroke-linecap="round"/><path d="M17,33 Q24,37 31,33" fill="none" stroke="#1E9E68" stroke-width="5" stroke-linecap="round"/>` }
+  ];
+  function renderVisualSpec() {
+    document.getElementById('swatchGrid').innerHTML = SWATCHES.map(s => `
+      <button class="swatch-card" title="复制 HEX ${s.hex}" aria-label="复制 ${s.name} ${s.hex}" onclick="copyHex('${s.hex}')">
+        <span class="swatch-color" style="background:${s.hex}"></span>
+        <span class="swatch-meta"><span class="swatch-name">${s.name}</span><span class="swatch-code">${s.hex} · ${s.cmyk}</span></span>
+      </button>`).join('');
+    document.getElementById('iconGrid').innerHTML = ICONS.map(ic => `
+      <div class="icon-tile" title="${ic.id} · ${ic.sub}"><svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true">${ic.svg}</svg><span>${ic.name}</span></div>`).join('');
+  }
+  async function copyHex(hex) {
+    let copied = false;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(hex);
+        copied = true;
+      }
+    } catch {
+      // Local-file and permission-limited previews can still copy through selection.
+    }
+    if (!copied) {
+      const focused = document.activeElement;
+      const input = document.createElement('textarea');
+      input.value = hex;
+      input.readOnly = true;
+      input.style.cssText = 'position:fixed;opacity:0;pointer-events:none';
+      document.body.append(input);
+      try {
+        input.select();
+        copied = document.execCommand('copy');
+      } catch {
+        copied = false;
+      } finally {
+        input.remove();
+        if (document.activeElement === document.body) focused?.focus();
+      }
+    }
+    showToast(copied ? `已复制 ${hex}` : `无法访问剪贴板 · ${hex}`);
+  }
+  const previewTabs = [...document.querySelectorAll('#previewTabs [role="tab"]')];
+  function switchTab(selected) {
+    if (selected.getAttribute('aria-selected') === 'true') return;
+    document.getElementById('toast').classList.remove('show');
+    for (const tab of previewTabs) {
+      const active = tab === selected;
+      tab.classList.toggle('active', active);
+      tab.setAttribute('aria-selected', active);
+      tab.tabIndex = active ? 0 : -1;
+      document.getElementById(tab.getAttribute('aria-controls')).classList.toggle('active', active);
+    }
+    if (selected.id !== 'nav-sim') {
+      stopAutoDemo();
+      setDisclosure(toolsBtn, false);
+      renderHarbor();
+    } else if (currentStep === 5) {
+      renderDebrief();
+    }
+    syncBoardingAnimation();
+    window.scrollTo(0, 0);
+  }
+  document.getElementById('previewTabs').addEventListener('keydown', event => {
+    const index = previewTabs.indexOf(event.target);
+    if (index < 0) return;
+    const last = previewTabs.length - 1;
+    let next;
+    if (event.key === 'ArrowRight') next = index === last ? 0 : index + 1;
+    else if (event.key === 'ArrowLeft') next = index === 0 ? last : index - 1;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = last;
+    else return;
+    event.preventDefault();
+    switchTab(previewTabs[next]);
+    previewTabs[next].focus();
+  });
+  let toastTimer = null;
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+  }
+
+  // ==================== INIT ====================
+  initSimState();
+  renderHarbor();
+  renderBerth();
+  renderVisualSpec();
+  updateHelp();
+</script>
+</body>
+</html>
